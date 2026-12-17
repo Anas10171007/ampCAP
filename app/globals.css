@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+:root {
+  --black: #0a0a09;
+  --black2: #121210;
+  --panel: #181815;
+  --line: #2e2e2a;
+  --white: #f3f2ed;
+  --grey: #8c8b84;
+  --grey-dim: #59584f;
+  --current: #c94a3c;
+  --current-bright: #e86750;
+}
+
+/*
+ * Tailwind v4 is CSS-first: the `amp-*` names below are the token names exposed
+ * as utilities (bg-amp-black, text-amp-current, border-amp-line, ...). The
+ * `amp-` prefix keeps them clear of Tailwind's own colors and of `text-current`.
+ */
+@theme inline {
+  --color-amp-black: var(--black);
+  --color-amp-black2: var(--black2);
+  --color-amp-panel: var(--panel);
+  --color-amp-line: var(--line);
+  --color-amp-white: var(--white);
+  --color-amp-grey: var(--grey);
+  --color-amp-grey-dim: var(--grey-dim);
+  --color-amp-current: var(--current);
+  --color-amp-current-bright: var(--current-bright);
+
+  --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
+  --font-body: var(--font-archivo), system-ui, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--black);
+  color: var(--white);
+}
+
+body {
+  font-family: var(--font-body);
+}
+
+::selection {
+  background-color: var(--current);
+  color: var(--white);
+}
+
+/* Fractal-noise grain so the flat black base reads as a material, not a void. */
+.grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0.035;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23grain)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}

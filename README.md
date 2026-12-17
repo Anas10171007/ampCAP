@@ -1,0 +1,46 @@
+# ampCAP
+
+Household electricity consumption tracker for Pakistani homes. List the
+appliances you own with their wattage and typical daily hours of use, and
+ampCAP forecasts monthly consumption in kWh against Pakistan's 200-unit
+protected / non-protected tariff threshold, plus any custom thresholds you
+set.
+
+## Stack
+
+- Next.js 16 (App Router, Turbopack) + TypeScript
+- Tailwind CSS v4
+- Prisma 7 + SQLite
+- PWA with Web Push (planned)
+
+## Local setup
+
+```bash
+npm install
+cp .env.example .env
+npm run db:push
+npm run dev
+```
+
+Open http://localhost:3000.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | ESLint |
+| `npm run db:push` | Sync `prisma/schema.prisma` to the local SQLite database |
+| `npm run db:generate` | Regenerate Prisma Client into `app/generated/prisma` |
+| `npm run db:studio` | Open Prisma Studio |
+
+## Design system
+
+Dark-only "Circuit" theme: black / off-white / grey base with a single warm
+red accent (`--current`). Tokens live in `app/globals.css` as CSS custom
+properties on `:root` and are exposed to Tailwind as `amp-*` color utilities
+(`bg-amp-black`, `text-amp-current`, `border-amp-line`, ...). Type is
+Big Shoulders (display, uppercase) and Archivo (body), both self-hosted via
+`next/font/google`.
