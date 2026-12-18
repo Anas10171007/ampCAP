@@ -1,5 +1,9 @@
 import type { Threshold } from "@/app/_lib/dashboard-types";
-import { formatPercent, formatSignedKwh } from "@/app/_lib/format";
+import {
+  formatPercent,
+  formatSignedKwh,
+  formatThresholdCountdown,
+} from "@/app/_lib/format";
 import {
   dangerButton,
   EmptyState,
@@ -60,6 +64,9 @@ export function ThresholdsPanel({
                     </h3>
                     <p className="mt-2 font-body text-[10px] uppercase tracking-[0.18em] text-amp-grey">
                       Limit {threshold.unitValue} kWh
+                    </p>
+                    <p className="mt-2 font-body text-[11px] leading-relaxed text-amp-grey">
+                      {formatThresholdCountdown(threshold)}
                     </p>
                   </div>
 

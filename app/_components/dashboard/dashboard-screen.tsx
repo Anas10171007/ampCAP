@@ -19,6 +19,7 @@ import { AppliancesPanel } from "./appliances-panel";
 import { ForecastHero } from "./forecast-hero";
 import { MeterReadingDialog } from "./meter-reading-dialog";
 import { MeterReadingsPanel } from "./meter-readings-panel";
+import { PeakHoursNote } from "./peak-hours-note";
 import { PushAlerts } from "./push-alerts";
 import { ThresholdDialog } from "./threshold-dialog";
 import { ThresholdsPanel } from "./thresholds-panel";
@@ -222,13 +223,26 @@ export function DashboardScreen() {
             </h1>
           </div>
 
-          <div className="flex w-full flex-wrap items-end justify-between gap-4 sm:w-auto sm:justify-end sm:gap-6">
+          <div className="grid w-full grid-cols-2 items-end gap-x-4 gap-y-4 sm:flex sm:w-auto sm:items-end sm:justify-end sm:gap-6">
             <AccountControl
               account={data ? data.account : undefined}
             />
             <PushAlerts />
 
-            <div className="text-right">
+            <div className="justify-self-end">
+              <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
+                Report
+              </p>
+              <a
+                className={`${secondaryButton} mt-1.5`}
+                href="/api/export/csv"
+                download
+              >
+                Export report
+              </a>
+            </div>
+
+            <div className="col-span-2 text-right">
               <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
                 Cycle
               </p>
@@ -282,6 +296,8 @@ export function DashboardScreen() {
                 onLog={() => setMeterDialogOpen(true)}
               />
             </div>
+
+            <PeakHoursNote />
 
             <AppliancesPanel
               appliances={data.appliances}

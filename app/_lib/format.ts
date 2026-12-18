@@ -1,4 +1,4 @@
-import type { DashboardCycle } from "./dashboard-types";
+import type { DashboardCycle, Threshold } from "./dashboard-types";
 
 const KWH_FORMATTER = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
@@ -55,4 +55,18 @@ export function formatCycleRange(cycle: DashboardCycle): string {
 
 export function formatReadingTime(iso: string): string {
   return READING_DATE_FORMATTER.format(new Date(iso)).toUpperCase();
+}
+
+export function formatThresholdCountdown(
+  threshold: Pick<Threshold, "label" | "proximity" | "predictedCrossingDay">,
+): string {
+  const crossingDay = threshold.predictedCrossingDay;
+  if (crossingDay === null || !Number.isFinite(crossingDay)) {
+    return "No daily use projected.";
+  }
+  if (threshold.proximity.exceeded) {
+    return "Already over this cycle";
+  }
+  const days = Math.ceil(crossingDay);
+  return `${days} ${days === 1 ? "day" : "days"} until ${threshold.label} at current pace`;
 }
