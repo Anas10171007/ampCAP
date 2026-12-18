@@ -47,6 +47,29 @@ body {
   color: var(--white);
 }
 
+/* A single trace pulse on the hero circuit. The static trace is always drawn;
+ * this class is only mounted when motion is allowed and the device is not
+ * low-power. */
+@keyframes circuit-trace-pulse {
+  from {
+    stroke-dashoffset: 340;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.circuit-pulse {
+  stroke-dasharray: 22 318;
+  animation: circuit-trace-pulse 8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .circuit-pulse {
+    animation: none;
+  }
+}
+
 /* Fractal-noise grain so the flat black base reads as a material, not a void. */
 .grain-overlay {
   position: fixed;
