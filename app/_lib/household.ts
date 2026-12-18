@@ -1,47 +1,38 @@
+import { cookies } from "next/headers";
+import { createHouseholdWithFixedThreshold } from "./household-store";
 import { prisma } from "./prisma";
-import { DEFAULT_CYCLE_START_DAY } from "./cycle";
 
-/** Single-household app: one deterministic row, no auth or tenancy. */
-export const HOUSEHOLD_ID = "default";
+export { ensureFixedThreshold } from "./household-store";
 
-/** Deterministic id so the 200-unit fixed threshold can only ever exist once. */
-export const FIXED_THRESHOLD_ID = "fixed-non-protected-200";
-export const FIXED_THRESHOLD = {
-  label: "Non-protected tariff cliff",
-  unitValue: 200,
-} as const;
+export const HOUSEHOLD_COOKIE = "ampcap_household";
 
-export async function getHousehold() {
-  const existing = await prisma.household.findUnique({
-    where: { id: HOUSEHOLD_ID },
+const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolves the visitor's household from the HTTP-only device cookie. A missing,
+ * stale, or malformed cookie creates a fresh household (with its fixed
+ * threshold) and writes the new UUID cookie on the response.
+ */
+export async function getHouseholdForRequest() {
+  const cookieStore = await cookies();
+  const value = cookieStore.get(HOUSEHOLD_COOKIE)?.value;
+
+  if (value && UUID_PATTERN.test(value)) {
+    const existing = await prisma.household.findUnique({
+      where: { id: value },
+    });
+    if (existing) return existing;
+  }
+
+  const household = await createHouseholdWithFixedThreshold();
+  cookieStore.set(HOUSEHOLD_COOKIE, household.id, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: COOKIE_MAX_AGE_SECONDS,
   });
-  if (existing) return existing;
-
-  return prisma.household.upsert({
-    where: { id: HOUSEHOLD_ID },
-    update: {},
-    create: {
-      id: HOUSEHOLD_ID,
-      cycleStartDay: DEFAULT_CYCLE_START_DAY,
-    },
-  });
-}
-
-export async function ensureFixedThreshold(householdId: string) {
-  const existing = await prisma.threshold.findUnique({
-    where: { id: FIXED_THRESHOLD_ID },
-  });
-  if (existing) return existing;
-
-  return prisma.threshold.upsert({
-    where: { id: FIXED_THRESHOLD_ID },
-    update: {},
-    create: {
-      id: FIXED_THRESHOLD_ID,
-      householdId,
-      label: FIXED_THRESHOLD.label,
-      unitValue: FIXED_THRESHOLD.unitValue,
-      isFixed: true,
-    },
-  });
+  return household;
 }

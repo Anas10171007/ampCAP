@@ -1,3 +1,4 @@
+import { getHouseholdForRequest } from "@/app/_lib/household";
 import { prisma } from "@/app/_lib/prisma";
 import {
   parseThresholdUpdate,
@@ -11,9 +12,12 @@ export async function PATCH(
   request: Request,
   ctx: RouteContext<"/api/thresholds/[id]">,
 ) {
+  const household = await getHouseholdForRequest();
   const { id } = await ctx.params;
 
-  const existing = await prisma.threshold.findUnique({ where: { id } });
+  const existing = await prisma.threshold.findFirst({
+    where: { id, householdId: household.id },
+  });
   if (!existing) {
     return Response.json({ error: "Threshold not found." }, { status: 404 });
   }
@@ -32,7 +36,7 @@ export async function PATCH(
   }
 
   const threshold = await prisma.threshold.update({
-    where: { id },
+    where: { id: existing.id },
     data: parsed.value,
   });
 
@@ -43,9 +47,12 @@ export async function DELETE(
   _request: Request,
   ctx: RouteContext<"/api/thresholds/[id]">,
 ) {
+  const household = await getHouseholdForRequest();
   const { id } = await ctx.params;
 
-  const existing = await prisma.threshold.findUnique({ where: { id } });
+  const existing = await prisma.threshold.findFirst({
+    where: { id, householdId: household.id },
+  });
   if (!existing) {
     return Response.json({ error: "Threshold not found." }, { status: 404 });
   }
@@ -53,6 +60,6 @@ export async function DELETE(
     return Response.json({ error: FIXED_THRESHOLD_ERROR }, { status: 403 });
   }
 
-  await prisma.threshold.delete({ where: { id } });
+  await prisma.threshold.delete({ where: { id: existing.id } });
   return Response.json({ ok: true });
 }

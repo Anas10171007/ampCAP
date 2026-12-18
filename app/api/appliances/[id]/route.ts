@@ -1,4 +1,4 @@
-import { getHousehold } from "@/app/_lib/household";
+import { getHouseholdForRequest } from "@/app/_lib/household";
 import { prisma } from "@/app/_lib/prisma";
 import { notifyEligibleThresholdsAfterMutation } from "@/app/_lib/threshold-alerts-server";
 import {
@@ -10,9 +10,12 @@ export async function PATCH(
   request: Request,
   ctx: RouteContext<"/api/appliances/[id]">,
 ) {
+  const household = await getHouseholdForRequest();
   const { id } = await ctx.params;
 
-  const existing = await prisma.appliance.findUnique({ where: { id } });
+  const existing = await prisma.appliance.findFirst({
+    where: { id, householdId: household.id },
+  });
   if (!existing) {
     return Response.json({ error: "Appliance not found." }, { status: 404 });
   }
@@ -27,9 +30,8 @@ export async function PATCH(
     return Response.json({ error: parsed.error }, { status: 400 });
   }
 
-  const household = await getHousehold();
   const appliance = await prisma.appliance.update({
-    where: { id },
+    where: { id: existing.id },
     data: parsed.value,
   });
 
@@ -42,15 +44,12 @@ export async function DELETE(
   _request: Request,
   ctx: RouteContext<"/api/appliances/[id]">,
 ) {
+  const household = await getHouseholdForRequest();
   const { id } = await ctx.params;
 
-  const existing = await prisma.appliance.findUnique({ where: { id } });
-  if (!existing) {
-    return Response.json({ error: "Appliance not found." }, { status: 404 });
-  }
-
-  const household = await getHousehold();
-  const result = await prisma.appliance.deleteMany({ where: { id } });
+  const result = await prisma.appliance.deleteMany({
+    where: { id, householdId: household.id },
+  });
   if (result.count === 0) {
     return Response.json({ error: "Appliance not found." }, { status: 404 });
   }

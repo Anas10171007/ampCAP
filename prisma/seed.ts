@@ -1,31 +1,27 @@
 import { prisma } from "../app/_lib/prisma";
 import { DEFAULT_CYCLE_START_DAY } from "../app/_lib/cycle";
-import {
-  FIXED_THRESHOLD,
-  FIXED_THRESHOLD_ID,
-  HOUSEHOLD_ID,
-} from "../app/_lib/household";
+import { FIXED_THRESHOLD } from "../app/_lib/household-store";
+
+const SEED_HOUSEHOLD_ID = "default";
+const SEED_FIXED_THRESHOLD_ID = "fixed-non-protected-200";
 
 async function main() {
   await prisma.household.upsert({
-    where: { id: HOUSEHOLD_ID },
+    where: { id: SEED_HOUSEHOLD_ID },
     update: {},
-    create: { id: HOUSEHOLD_ID, cycleStartDay: DEFAULT_CYCLE_START_DAY },
+    create: {
+      id: SEED_HOUSEHOLD_ID,
+      cycleStartDay: DEFAULT_CYCLE_START_DAY,
+    },
   });
 
   await prisma.threshold.upsert({
-    where: { id: FIXED_THRESHOLD_ID },
-    update: {
-      label: FIXED_THRESHOLD.label,
-      unitValue: FIXED_THRESHOLD.unitValue,
-      isFixed: true,
-    },
+    where: { id: SEED_FIXED_THRESHOLD_ID },
+    update: { ...FIXED_THRESHOLD },
     create: {
-      id: FIXED_THRESHOLD_ID,
-      householdId: HOUSEHOLD_ID,
-      label: FIXED_THRESHOLD.label,
-      unitValue: FIXED_THRESHOLD.unitValue,
-      isFixed: true,
+      id: SEED_FIXED_THRESHOLD_ID,
+      householdId: SEED_HOUSEHOLD_ID,
+      ...FIXED_THRESHOLD,
     },
   });
 

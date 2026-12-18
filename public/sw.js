@@ -1,15 +1,21 @@
-/* ampCAP service worker: Web Push delivery and notification click focus. */
+/* ampCAP service worker: immediate updates, Web Push delivery, notification focus.
+ *
+ * This worker never caches or intercepts responses. Every page, asset, and API
+ * request goes directly to the network so app data is never served stale.
+ */
 
 self.addEventListener("install", () => {
+  // Activate this version immediately instead of waiting for all tabs to close.
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
+  // Take control of open pages so the client can reload once onto the new build.
   event.waitUntil(self.clients.claim());
 });
 
-// A fetch handler keeps the worker eligible for install prompts. Requests pass
-// through to the network unchanged; no stale API data is cached.
+// A fetch handler keeps the worker eligible for install prompts. No respondWith
+// and no Cache Storage: browser requests pass through to the network unchanged.
 self.addEventListener("fetch", () => {});
 
 self.addEventListener("push", (event) => {

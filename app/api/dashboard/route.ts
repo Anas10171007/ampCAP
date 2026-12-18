@@ -5,13 +5,16 @@ import {
   roundKwh,
   thresholdProximity,
 } from "@/app/_lib/forecast";
-import { ensureFixedThreshold, getHousehold } from "@/app/_lib/household";
+import {
+  ensureFixedThreshold,
+  getHouseholdForRequest,
+} from "@/app/_lib/household";
 import { prisma } from "@/app/_lib/prisma";
 import { notifyEligibleThresholds } from "@/app/_lib/threshold-alerts-server";
 
 export async function GET() {
+  const household = await getHouseholdForRequest();
   const now = new Date();
-  const household = await getHousehold();
   await ensureFixedThreshold(household.id);
   const cycle = getBillingCycle(now, household.cycleStartDay);
 

@@ -1,4 +1,4 @@
-import { getHousehold } from "@/app/_lib/household";
+import { getHouseholdForRequest } from "@/app/_lib/household";
 import { prisma } from "@/app/_lib/prisma";
 import {
   parsePushSubscription,
@@ -7,6 +7,8 @@ import {
 } from "@/app/_lib/validation";
 
 export async function POST(request: Request) {
+  const household = await getHouseholdForRequest();
+
   const body = await readJsonObject(request);
   if (!body.ok) {
     return Response.json({ error: body.error }, { status: 400 });
@@ -17,7 +19,6 @@ export async function POST(request: Request) {
     return Response.json({ error: parsed.error }, { status: 400 });
   }
 
-  const household = await getHousehold();
   const subscription = await prisma.pushSubscription.upsert({
     where: { endpoint: parsed.value.endpoint },
     update: {
@@ -38,6 +39,8 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const household = await getHouseholdForRequest();
+
   const body = await readJsonObject(request);
   if (!body.ok) {
     return Response.json({ error: body.error }, { status: 400 });
@@ -48,7 +51,6 @@ export async function DELETE(request: Request) {
     return Response.json({ error: parsed.error }, { status: 400 });
   }
 
-  const household = await getHousehold();
   await prisma.pushSubscription.deleteMany({
     where: { householdId: household.id, endpoint: parsed.value.endpoint },
   });
