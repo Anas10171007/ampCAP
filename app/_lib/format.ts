@@ -1,4 +1,5 @@
 import type { DashboardCycle, Threshold } from "./dashboard-types";
+import { roundKwh } from "./forecast";
 
 const KWH_FORMATTER = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
@@ -55,6 +56,16 @@ export function formatCycleRange(cycle: DashboardCycle): string {
 
 export function formatReadingTime(iso: string): string {
   return READING_DATE_FORMATTER.format(new Date(iso)).toUpperCase();
+}
+
+export function formatForecastDelta(
+  deltaKwh: number,
+  currentForecastKwh: number,
+): string {
+  const roundedDelta = roundKwh(deltaKwh, 2);
+  const signedDelta =
+    roundedDelta > 0 ? `+${formatKwh(roundedDelta)}` : formatKwh(roundedDelta);
+  return `${signedDelta} kWh vs your current ${formatKwh(currentForecastKwh)} kWh projection`;
 }
 
 export function formatThresholdCountdown(

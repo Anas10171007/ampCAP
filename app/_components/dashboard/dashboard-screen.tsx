@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -227,6 +228,15 @@ export function DashboardScreen() {
 
             <div className="justify-self-end">
               <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
+                Scenario
+              </p>
+              <Link className={`${secondaryButton} mt-1.5`} href="/what-if">
+                What if?
+              </Link>
+            </div>
+
+            <div>
+              <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
                 Report
               </p>
               <a
@@ -238,7 +248,7 @@ export function DashboardScreen() {
               </a>
             </div>
 
-            <div className="col-span-2 text-right">
+            <div className="justify-self-end text-right">
               <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
                 Cycle
               </p>

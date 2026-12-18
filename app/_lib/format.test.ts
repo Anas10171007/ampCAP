@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatThresholdCountdown } from "./format";
+import { formatForecastDelta, formatThresholdCountdown } from "./format";
 
 const base = {
   label: "Non-protected tariff cliff",
@@ -10,6 +10,23 @@ const base = {
     exceeded: false,
   },
 };
+
+describe("formatForecastDelta", () => {
+  it("shows a plus sign for an increase against the current forecast", () => {
+    expect(formatForecastDelta(45.2, 224.53)).toBe(
+      "+45.20 kWh vs your current 224.53 kWh projection",
+    );
+  });
+
+  it("keeps the minus sign for a decrease and zero for no change", () => {
+    expect(formatForecastDelta(-45.2, 224.53)).toBe(
+      "-45.20 kWh vs your current 224.53 kWh projection",
+    );
+    expect(formatForecastDelta(0, 224.53)).toBe(
+      "0.00 kWh vs your current 224.53 kWh projection",
+    );
+  });
+});
 
 describe("formatThresholdCountdown", () => {
   it("shows days until the threshold at the current pace", () => {
