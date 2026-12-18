@@ -222,10 +222,23 @@ export function DashboardScreen() {
             </h1>
           </div>
 
-          <div className="flex w-full items-end justify-between gap-4 sm:w-auto sm:justify-end sm:gap-6">
+          <div className="grid w-full grid-cols-2 items-end gap-x-4 gap-y-4 sm:flex sm:w-auto sm:items-end sm:justify-end sm:gap-6">
             <PushAlerts />
 
-            <div className="text-right">
+            <div className="justify-self-end">
+              <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
+                Report
+              </p>
+              <a
+                className={`${secondaryButton} mt-1.5`}
+                href="/api/export/csv"
+                download
+              >
+                Export report
+              </a>
+            </div>
+
+            <div className="col-span-2 text-right">
               <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
                 Cycle
               </p>
