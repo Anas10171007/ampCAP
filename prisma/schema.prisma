@@ -14,12 +14,27 @@ datasource db {
 /// (Asia/Karachi, UTC+5) on `cycleStartDay` of each month and run until the
 /// same day of the following month.
 model Household {
-  id            String         @id @default(cuid())
-  cycleStartDay Int            @default(1)
-  createdAt     DateTime       @default(now())
-  appliances    Appliance[]
-  meterReadings MeterReading[]
-  thresholds    Threshold[]
+  id                String             @id @default(cuid())
+  cycleStartDay     Int                @default(1)
+  createdAt         DateTime           @default(now())
+  appliances        Appliance[]
+  meterReadings     MeterReading[]
+  thresholds        Threshold[]
+  pushSubscriptions PushSubscription[]
+}
+
+/// Browser Web Push subscription. `endpoint` is unique so a device re-enabling
+/// alerts updates its existing row instead of creating duplicates.
+model PushSubscription {
+  id          String    @id @default(cuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  endpoint    String    @unique
+  p256dh      String
+  auth        String
+  createdAt   DateTime  @default(now())
+
+  @@index([householdId])
 }
 
 model Appliance {
@@ -51,13 +66,28 @@ model MeterReading {
 /// Exactly one row per household is fixed (`isFixed = true`, 200 units,
 /// "Non-protected tariff cliff"). Every other row is user-managed CRUD.
 model Threshold {
-  id          String    @id @default(cuid())
-  householdId String
-  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  label       String
-  unitValue   Int
-  isFixed     Boolean   @default(false)
-  createdAt   DateTime  @default(now())
+  id            String                  @id @default(cuid())
+  householdId   String
+  household     Household               @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  label         String
+  unitValue     Int
+  isFixed       Boolean                 @default(false)
+  createdAt     DateTime                @default(now())
+  notifications ThresholdNotification[]
 
   @@index([householdId])
+}
+
+/// Tracks that a threshold has already fired its once-per-cycle push alert.
+/// The unique pair makes claiming a notification atomic across concurrent
+/// appliance mutations and scopes silence to the current cycle.
+model ThresholdNotification {
+  id          String    @id @default(cuid())
+  thresholdId String
+  threshold   Threshold @relation(fields: [thresholdId], references: [id], onDelete: Cascade)
+  cycleStart  DateTime
+  notifiedAt  DateTime  @default(now())
+
+  @@unique([thresholdId, cycleStart])
+  @@index([cycleStart])
 }

@@ -237,3 +237,79 @@ export function parseThresholdUpdate(
   }
   return ok(update);
 }
+
+const MAX_PUSH_ENDPOINT_LENGTH = 4096;
+const MAX_PUSH_KEY_LENGTH = 512;
+
+function parsePushEndpointValue(value: unknown): Result<string> {
+  if (typeof value !== "string") return fail("endpoint must be a string.");
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return fail("endpoint is required.");
+  if (trimmed.length > MAX_PUSH_ENDPOINT_LENGTH) {
+    return fail(
+      `endpoint must be at most ${MAX_PUSH_ENDPOINT_LENGTH} characters.`,
+    );
+  }
+
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return fail("endpoint must be a valid URL.");
+  }
+  if (url.protocol !== "https:") {
+    return fail("endpoint must use HTTPS.");
+  }
+  return ok(trimmed);
+}
+
+function parsePushKey(value: unknown, field: string): Result<string> {
+  if (typeof value !== "string") return fail(`${field} must be a string.`);
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return fail(`${field} is required.`);
+  if (trimmed.length > MAX_PUSH_KEY_LENGTH) {
+    return fail(`${field} must be at most ${MAX_PUSH_KEY_LENGTH} characters.`);
+  }
+  if (/\s/.test(trimmed)) {
+    return fail(`${field} must not contain whitespace.`);
+  }
+  return ok(trimmed);
+}
+
+export type PushSubscriptionCreate = {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+};
+
+export function parsePushSubscription(
+  body: Record<string, unknown>,
+): Result<PushSubscriptionCreate> {
+  const endpoint = parsePushEndpointValue(body.endpoint);
+  if (!endpoint.ok) return endpoint;
+
+  const keys = body.keys;
+  if (typeof keys !== "object" || keys === null || Array.isArray(keys)) {
+    return fail("keys must be an object.");
+  }
+  const keyRecord = keys as Record<string, unknown>;
+  const p256dh = parsePushKey(keyRecord.p256dh, "keys.p256dh");
+  if (!p256dh.ok) return p256dh;
+  const auth = parsePushKey(keyRecord.auth, "keys.auth");
+  if (!auth.ok) return auth;
+
+  return ok({
+    endpoint: endpoint.value,
+    keys: { p256dh: p256dh.value, auth: auth.value },
+  });
+}
+
+export function parsePushSubscriptionDelete(
+  body: Record<string, unknown>,
+): Result<{ endpoint: string }> {
+  const endpoint = parsePushEndpointValue(body.endpoint);
+  if (!endpoint.ok) return endpoint;
+  return ok({ endpoint: endpoint.value });
+}

@@ -18,6 +18,7 @@ import { AppliancesPanel } from "./appliances-panel";
 import { ForecastHero } from "./forecast-hero";
 import { MeterReadingDialog } from "./meter-reading-dialog";
 import { MeterReadingsPanel } from "./meter-readings-panel";
+import { PushAlerts } from "./push-alerts";
 import { ThresholdDialog } from "./threshold-dialog";
 import { ThresholdsPanel } from "./thresholds-panel";
 import { primaryButton, secondaryButton, textButton } from "./controls";
@@ -174,13 +175,17 @@ export function DashboardScreen() {
             </h1>
           </div>
 
-          <div className="text-right">
-            <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
-              Cycle
-            </p>
-            <p className="mt-1 font-body text-[11px] uppercase tracking-[0.14em] text-amp-white">
-              {data ? formatCycleRange(data.cycle) : "—"}
-            </p>
+          <div className="flex w-full items-end justify-between gap-4 sm:w-auto sm:justify-end sm:gap-6">
+            <PushAlerts />
+
+            <div className="text-right">
+              <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
+                Cycle
+              </p>
+              <p className="mt-1 font-body text-[11px] uppercase tracking-[0.14em] text-amp-white">
+                {data ? formatCycleRange(data.cycle) : "—"}
+              </p>
+            </div>
           </div>
         </div>
       </header>

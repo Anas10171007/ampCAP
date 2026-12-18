@@ -1,5 +1,7 @@
 import { getHousehold } from "@/app/_lib/household";
 import { prisma } from "@/app/_lib/prisma";
+import { notifyThresholdCrossingsAfterMutation } from "@/app/_lib/threshold-alerts-server";
+import { readForecastSnapshot } from "@/app/_lib/threshold-alerts-server";
 import {
   parseApplianceCreate,
   readJsonObject,
@@ -26,9 +28,12 @@ export async function POST(request: Request) {
   }
 
   const household = await getHousehold();
+  const before = await readForecastSnapshot(household);
   const appliance = await prisma.appliance.create({
     data: { householdId: household.id, ...parsed.value },
   });
+
+  await notifyThresholdCrossingsAfterMutation({ household, before });
 
   return Response.json({ appliance }, { status: 201 });
 }

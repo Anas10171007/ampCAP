@@ -11,16 +11,20 @@ set.
 - Next.js 16 (App Router, Turbopack) + TypeScript
 - Tailwind CSS v4
 - Prisma 7 + PostgreSQL (one Neon database shared by local dev and production)
-- PWA with Web Push (planned)
+- PWA with Web Push alerts
 
 ## Local setup
 
 ```bash
 npm install
 cp .env.example .env
+npx web-push generate-vapid-keys
 npm run db:push
 npm run dev
 ```
+
+Add the generated public key, private key, and a `mailto:` subject to `.env` as
+`NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`.
 
 Open http://localhost:3000.
 
