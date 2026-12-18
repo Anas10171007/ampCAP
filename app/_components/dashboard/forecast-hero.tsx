@@ -30,7 +30,7 @@ export function ForecastHero({
             </span>
           </div>
 
-          <p className="mt-4 font-body text-[10px] uppercase tracking-[0.18em] text-amp-grey-dim">
+          <p className="mt-4 font-body text-[10px] uppercase tracking-[0.18em] text-amp-white/75">
             {formatCycleRange(data.cycle)} / {data.cycle.days} days
           </p>
         </div>
@@ -41,13 +41,11 @@ export function ForecastHero({
               Confidence
             </p>
             <p
-              className={`mt-2 inline-flex border px-3 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.2em] ${
-                poor
-                  ? "border-amp-current bg-amp-current text-amp-black"
-                  : "border-amp-line bg-amp-black2 text-amp-grey"
+              className={`mt-2.5 inline-flex min-w-28 items-center justify-center px-4 py-2 font-body text-[11px] font-bold uppercase leading-none tracking-[0.24em] text-amp-black ${
+                poor ? "bg-amp-current-bright" : "bg-amp-white"
               }`}
             >
-              {data.confidence}
+              {poor ? "POOR" : "GOOD"}
             </p>
           </div>
 

@@ -13,7 +13,7 @@ export const dangerButton =
   "inline-flex items-center justify-center px-1 py-1 font-body text-[10px] font-semibold uppercase tracking-[0.18em] text-amp-current transition-colors hover:text-amp-current-bright disabled:cursor-not-allowed disabled:opacity-40";
 
 export const inputClass =
-  "block w-full border border-amp-line bg-amp-black px-3 py-2 font-body text-sm text-amp-white outline-none transition-colors placeholder:text-amp-grey-dim focus:border-amp-current disabled:opacity-50";
+  "block w-full border border-amp-line bg-amp-black px-3 py-2 font-body text-sm text-amp-white outline-none transition-colors placeholder:text-amp-grey focus:border-amp-current disabled:opacity-50";
 
 export const labelClass =
   "block font-body text-[10px] font-semibold uppercase tracking-[0.2em] text-amp-grey";
@@ -34,7 +34,7 @@ export function SectionHeader({
           {title}
         </h2>
         {meta ? (
-          <span className="font-body text-[10px] uppercase tracking-[0.18em] text-amp-grey-dim">
+          <span className="font-body text-[10px] uppercase tracking-[0.18em] text-amp-grey">
             {meta}
           </span>
         ) : null}
@@ -46,7 +46,7 @@ export function SectionHeader({
 
 export function EmptyState({ children }: { children: ReactNode }) {
   return (
-    <p className="px-4 py-6 font-body text-xs uppercase tracking-[0.14em] text-amp-grey-dim sm:px-5">
+    <p className="px-4 py-6 font-body text-xs uppercase tracking-[0.14em] text-amp-grey sm:px-5">
       {children}
     </p>
   );

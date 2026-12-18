@@ -57,7 +57,7 @@ export function ThresholdsPanel({
                 </div>
 
                 {threshold.isFixed ? (
-                  <span className="shrink-0 border border-amp-line px-2 py-1 font-body text-[9px] font-semibold uppercase tracking-[0.18em] text-amp-grey-dim">
+                  <span className="shrink-0 border border-amp-line px-2 py-1 font-body text-[9px] font-semibold uppercase tracking-[0.18em] text-amp-grey">
                     Fixed
                   </span>
                 ) : (
@@ -84,7 +84,7 @@ export function ThresholdsPanel({
 
               <div className="mt-5 grid grid-cols-2 gap-4 border-t border-amp-line pt-3">
                 <div>
-                  <p className="font-body text-[9px] uppercase tracking-[0.18em] text-amp-grey-dim">
+                  <p className="font-body text-[9px] uppercase tracking-[0.18em] text-amp-grey">
                     {exceeded ? "Over limit" : "Remaining"}
                   </p>
                   <p
@@ -96,7 +96,7 @@ export function ThresholdsPanel({
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="font-body text-[9px] uppercase tracking-[0.18em] text-amp-grey-dim">
+                  <p className="font-body text-[9px] uppercase tracking-[0.18em] text-amp-grey">
                     Of limit
                   </p>
                   <p

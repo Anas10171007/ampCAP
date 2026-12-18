@@ -62,11 +62,11 @@ export function AppliancesPanel({
                     <span className="tabular-nums text-amp-white">
                       {appliance.wattage} W
                     </span>
-                    <span className="px-2 text-amp-grey-dim">/</span>
+                    <span className="px-2 text-amp-grey">/</span>
                     <span className="tabular-nums text-amp-white">
                       {appliance.hoursPerDay} h/day
                     </span>
-                    <span className="px-2 text-amp-grey-dim">/</span>
+                    <span className="px-2 text-amp-grey">/</span>
                     <span className="tabular-nums">
                       {formatKwh(dailyKwh)} kWh/day
                     </span>

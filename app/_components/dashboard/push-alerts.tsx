@@ -137,7 +137,7 @@ export function PushAlerts() {
         <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
           Alerts
         </p>
-        <p className="mt-1.5 font-body text-[10px] uppercase tracking-[0.14em] text-amp-grey-dim">
+        <p className="mt-1.5 font-body text-[10px] uppercase tracking-[0.14em] text-amp-grey">
           Checking
         </p>
       </div>
@@ -155,11 +155,11 @@ export function PushAlerts() {
           Alerts enabled
         </p>
       ) : state === "unsupported" ? (
-        <p className="mt-1.5 max-w-[16rem] font-body text-[10px] uppercase tracking-[0.12em] text-amp-grey-dim">
+        <p className="mt-1.5 max-w-[16rem] font-body text-[10px] uppercase tracking-[0.12em] text-amp-grey">
           This browser does not support push alerts
         </p>
       ) : state === "denied" ? (
-        <p className="mt-1.5 max-w-[16rem] font-body text-[10px] uppercase tracking-[0.12em] text-amp-grey-dim">
+        <p className="mt-1.5 max-w-[16rem] font-body text-[10px] uppercase tracking-[0.12em] text-amp-grey">
           Notifications blocked in browser settings
         </p>
       ) : (

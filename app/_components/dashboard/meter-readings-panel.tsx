@@ -50,7 +50,7 @@ export function MeterReadingsPanel({
               </p>
               <p className="shrink-0 font-body text-sm tabular-nums text-amp-white">
                 {formatKwh(reading.value)}{" "}
-                <span className="text-[9px] uppercase tracking-[0.16em] text-amp-grey-dim">
+                <span className="text-[9px] uppercase tracking-[0.16em] text-amp-grey">
                   kWh
                 </span>
               </p>
