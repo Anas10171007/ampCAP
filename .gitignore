@@ -47,3 +47,6 @@ next-env.d.ts
 .windsurf/
 
 /app/generated/prisma
+
+.vercel
+.env*
