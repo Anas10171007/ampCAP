@@ -36,6 +36,7 @@ export type Threshold = {
   isFixed: boolean;
   createdAt: string;
   proximity: ThresholdProximity;
+  predictedCrossingDay: number | null;
 };
 
 export type DashboardData = {

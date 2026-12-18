@@ -10,6 +10,7 @@ import {
   getHouseholdForRequest,
 } from "@/app/_lib/household";
 import { prisma } from "@/app/_lib/prisma";
+import { predictedCrossingDay } from "@/app/_lib/threshold-alerts";
 import { notifyEligibleThresholds } from "@/app/_lib/threshold-alerts-server";
 
 export async function GET() {
@@ -69,6 +70,11 @@ export async function GET() {
     thresholds: thresholds.map((threshold) => ({
       ...threshold,
       proximity: thresholdProximity(forecast, threshold.unitValue),
+      predictedCrossingDay: predictedCrossingDay(
+        threshold.unitValue,
+        forecast,
+        cycle.days,
+      ),
     })),
   });
 }

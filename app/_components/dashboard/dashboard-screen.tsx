@@ -18,6 +18,7 @@ import { AppliancesPanel } from "./appliances-panel";
 import { ForecastHero } from "./forecast-hero";
 import { MeterReadingDialog } from "./meter-reading-dialog";
 import { MeterReadingsPanel } from "./meter-readings-panel";
+import { PeakHoursNote } from "./peak-hours-note";
 import { PushAlerts } from "./push-alerts";
 import { ThresholdDialog } from "./threshold-dialog";
 import { ThresholdsPanel } from "./thresholds-panel";
@@ -278,6 +279,8 @@ export function DashboardScreen() {
                 onLog={() => setMeterDialogOpen(true)}
               />
             </div>
+
+            <PeakHoursNote />
 
             <AppliancesPanel
               appliances={data.appliances}
