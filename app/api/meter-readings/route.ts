@@ -1,0 +1,38 @@
+import { getHousehold } from "@/app/_lib/household";
+import { prisma } from "@/app/_lib/prisma";
+import {
+  parseMeterReadingCreate,
+  readJsonObject,
+} from "@/app/_lib/validation";
+
+export async function GET() {
+  const household = await getHousehold();
+  const readings = await prisma.meterReading.findMany({
+    where: { householdId: household.id },
+    orderBy: [{ loggedAt: "desc" }, { id: "desc" }],
+  });
+  return Response.json({ readings });
+}
+
+export async function POST(request: Request) {
+  const body = await readJsonObject(request);
+  if (!body.ok) {
+    return Response.json({ error: body.error }, { status: 400 });
+  }
+
+  const parsed = parseMeterReadingCreate(body.value);
+  if (!parsed.ok) {
+    return Response.json({ error: parsed.error }, { status: 400 });
+  }
+
+  const household = await getHousehold();
+  const reading = await prisma.meterReading.create({
+    data: {
+      householdId: household.id,
+      value: parsed.value.value,
+      ...(parsed.value.loggedAt ? { loggedAt: parsed.value.loggedAt } : {}),
+    },
+  });
+
+  return Response.json({ reading }, { status: 201 });
+}

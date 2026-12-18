@@ -1,0 +1,61 @@
+import { confidenceLevel } from "@/app/_lib/confidence";
+import { getBillingCycle } from "@/app/_lib/cycle";
+import {
+  forecastKwh,
+  roundKwh,
+  thresholdProximity,
+} from "@/app/_lib/forecast";
+import { ensureFixedThreshold, getHousehold } from "@/app/_lib/household";
+import { prisma } from "@/app/_lib/prisma";
+
+export async function GET() {
+  const now = new Date();
+  const household = await getHousehold();
+  await ensureFixedThreshold(household.id);
+  const cycle = getBillingCycle(now, household.cycleStartDay);
+
+  const [appliances, meterReadings, thresholds, readingCount] =
+    await Promise.all([
+      prisma.appliance.findMany({
+        where: { householdId: household.id },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      }),
+      prisma.meterReading.findMany({
+        where: { householdId: household.id },
+        orderBy: [{ loggedAt: "desc" }, { id: "desc" }],
+      }),
+      prisma.threshold.findMany({
+        where: { householdId: household.id },
+        orderBy: [{ isFixed: "desc" }, { unitValue: "asc" }, { createdAt: "asc" }],
+      }),
+      prisma.meterReading.count({
+        where: {
+          householdId: household.id,
+          loggedAt: { gte: cycle.start, lt: cycle.end },
+        },
+      }),
+    ]);
+
+  // Forecast comes from appliances and cycle length only. Meter readings feed
+  // the confidence indicator and nothing else.
+  const forecast = roundKwh(forecastKwh(appliances, cycle.days), 2);
+
+  return Response.json({
+    householdId: household.id,
+    cycle: {
+      start: cycle.start.toISOString(),
+      end: cycle.end.toISOString(),
+      days: cycle.days,
+      startDay: household.cycleStartDay,
+    },
+    forecastKwh: forecast,
+    confidence: confidenceLevel(readingCount),
+    readingCount,
+    appliances,
+    meterReadings,
+    thresholds: thresholds.map((threshold) => ({
+      ...threshold,
+      proximity: thresholdProximity(forecast, threshold.unitValue),
+    })),
+  });
+}

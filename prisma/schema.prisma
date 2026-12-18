@@ -1,8 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../app/generated/prisma"
@@ -10,4 +8,56 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+/// Singleton household row. Billing cycles start at 00:00 Pakistan time
+/// (Asia/Karachi, UTC+5) on `cycleStartDay` of each month and run until the
+/// same day of the following month.
+model Household {
+  id            String         @id @default(cuid())
+  cycleStartDay Int            @default(1)
+  createdAt     DateTime       @default(now())
+  appliances    Appliance[]
+  meterReadings MeterReading[]
+  thresholds    Threshold[]
+}
+
+model Appliance {
+  id          String    @id @default(cuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  name        String
+  category    String?
+  wattage     Int
+  hoursPerDay Float
+  createdAt   DateTime  @default(now())
+
+  @@index([householdId])
+}
+
+/// Running total shown on the meter (kWh), not a consumption delta.
+/// Meter readings never feed the forecast; they only drive the confidence
+/// indicator by how many fall inside the current billing cycle.
+model MeterReading {
+  id          String    @id @default(cuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  value       Float
+  loggedAt    DateTime  @default(now())
+
+  @@index([householdId, loggedAt])
+}
+
+/// Exactly one row per household is fixed (`isFixed = true`, 200 units,
+/// "Non-protected tariff cliff"). Every other row is user-managed CRUD.
+model Threshold {
+  id          String    @id @default(cuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  label       String
+  unitValue   Int
+  isFixed     Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  @@index([householdId])
 }
