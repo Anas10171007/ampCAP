@@ -46,7 +46,7 @@ export function ThresholdsPanel({
                 <div className="min-w-0">
                   <h3
                     className={`font-display text-2xl font-black uppercase leading-none tracking-tight ${
-                      exceeded ? "text-amp-current" : "text-amp-white"
+                      exceeded ? "text-amp-current-bright" : "text-amp-white"
                     }`}
                   >
                     {threshold.label}
@@ -89,7 +89,7 @@ export function ThresholdsPanel({
                   </p>
                   <p
                     className={`mt-1 font-body text-sm tabular-nums ${
-                      exceeded ? "text-amp-current" : "text-amp-white"
+                      exceeded ? "text-amp-current-bright" : "text-amp-white"
                     }`}
                   >
                     {formatSignedKwh(threshold.proximity.remainingKwh)}
@@ -101,7 +101,7 @@ export function ThresholdsPanel({
                   </p>
                   <p
                     className={`mt-1 font-body text-sm tabular-nums ${
-                      exceeded ? "text-amp-current" : "text-amp-white"
+                      exceeded ? "text-amp-current-bright" : "text-amp-white"
                     }`}
                   >
                     {formatPercent(threshold.proximity.percentOfThreshold)}

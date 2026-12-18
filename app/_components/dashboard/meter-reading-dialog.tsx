@@ -69,13 +69,12 @@ export function MeterReadingDialog({
             value={value}
             onChange={(event) => setValue(event.target.value)}
             placeholder="0.00"
-            autoFocus
             required
           />
         </div>
 
         {error ? (
-          <p className="border border-amp-current px-3 py-2 font-body text-xs text-amp-current">
+          <p className="border border-amp-current px-3 py-2 font-body text-xs text-amp-current-bright">
             {error}
           </p>
         ) : null}

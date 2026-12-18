@@ -33,6 +33,8 @@ type ThresholdFormState = {
   initial: Threshold | null;
 };
 
+const DASHBOARD_REFRESH_MS = 2 * 60 * 1000;
+
 function subscribeCircuit(onChange: () => void) {
   const query = window.matchMedia("(prefers-reduced-motion: reduce)");
   query.addEventListener("change", onChange);
@@ -116,6 +118,50 @@ export function DashboardScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    let timer: number | null = null;
+    let refreshInFlight = false;
+
+    const stopPolling = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || refreshInFlight) return;
+      refreshInFlight = true;
+      void reload().finally(() => {
+        refreshInFlight = false;
+      });
+    };
+
+    const startPolling = () => {
+      stopPolling();
+      if (document.visibilityState === "visible") {
+        timer = window.setInterval(refresh, DASHBOARD_REFRESH_MS);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refresh();
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+
+    startPolling();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      stopPolling();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [reload]);
+
   const closeApplianceForm = useCallback(() => setApplianceForm(null), []);
   const closeThresholdForm = useCallback(() => setThresholdForm(null), []);
   const closeMeterDialog = useCallback(() => setMeterDialogOpen(false), []);
@@ -171,7 +217,7 @@ export function DashboardScreen() {
               Residential electricity
             </p>
             <h1 className="mt-1 font-display text-4xl font-black uppercase leading-none tracking-tight text-amp-white sm:text-5xl">
-              amp<span className="text-amp-current">CAP</span>
+              amp<span className="text-amp-current-bright">CAP</span>
             </h1>
           </div>
 
@@ -196,7 +242,7 @@ export function DashboardScreen() {
             role="alert"
             className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-amp-current bg-amp-panel px-4 py-3"
           >
-            <p className="font-body text-xs text-amp-current">{error}</p>
+            <p className="font-body text-xs text-amp-current-bright">{error}</p>
             <button
               type="button"
               className={textButton}
@@ -307,7 +353,7 @@ function ErrorPanel({
       <p className="font-body text-[10px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
         Dashboard unavailable
       </p>
-      <p className="mt-3 max-w-lg font-body text-sm text-amp-current">{message}</p>
+      <p className="mt-3 max-w-lg font-body text-sm text-amp-current-bright">{message}</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <button
           type="button"

@@ -2,17 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/app/_lib/api-client";
+import { focusRingClass } from "./controls";
 
-type AlertState =
-  | "checking"
-  | "unsupported"
-  | "denied"
-  | "idle"
-  | "busy"
-  | "enabled"
-  | "error";
+type AlertState = "checking" | "unsupported" | "denied" | "idle" | "enabled";
+type PendingAction = "enable" | "disable" | null;
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
+
+const alertButtonClass = `mt-1.5 inline-flex items-center justify-center border border-amp-line bg-transparent px-3 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.18em] text-amp-white transition-colors hover:border-amp-current-bright disabled:cursor-not-allowed disabled:opacity-40 ${focusRingClass}`;
 
 function urlBase64ToUint8Array(value: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (value.length % 4)) % 4);
@@ -27,6 +24,7 @@ function urlBase64ToUint8Array(value: string): Uint8Array<ArrayBuffer> {
 
 export function PushAlerts() {
   const [state, setState] = useState<AlertState>("checking");
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,19 +40,25 @@ export function PushAlerts() {
         return;
       }
 
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        const existing = await registration.pushManager.getSubscription();
+        if (!active) return;
+        if (existing) {
+          setState("enabled");
+          return;
+        }
+      } catch {
+        if (active) setState("idle");
+        return;
+      }
+
       if (Notification.permission === "denied") {
         if (active) setState("denied");
         return;
       }
 
-      try {
-        const registration = await navigator.serviceWorker.ready;
-        const existing = await registration.pushManager.getSubscription();
-        if (!active) return;
-        setState(existing ? "enabled" : "idle");
-      } catch {
-        if (active) setState("idle");
-      }
+      if (active) setState("idle");
     }
 
     void checkExisting();
@@ -73,12 +77,11 @@ export function PushAlerts() {
       return;
     }
     if (!VAPID_PUBLIC_KEY) {
-      setState("error");
       setMessage("Alerts are not configured.");
       return;
     }
 
-    setState("busy");
+    setPendingAction("enable");
     setMessage(null);
 
     try {
@@ -124,10 +127,51 @@ export function PushAlerts() {
 
       setState("enabled");
     } catch (error) {
-      setState("error");
       setMessage(
         error instanceof Error ? error.message : "Could not enable alerts.",
       );
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
+  async function disableAlerts() {
+    if (
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window)
+    ) {
+      setState("unsupported");
+      return;
+    }
+
+    setPendingAction("disable");
+    setMessage(null);
+
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        setState("idle");
+        return;
+      }
+
+      await apiRequest<{ ok: true }>("/api/push/subscribe", {
+        method: "DELETE",
+        body: JSON.stringify({ endpoint: subscription.endpoint }),
+      });
+
+      const unsubscribed = await subscription.unsubscribe();
+      if (!unsubscribed) {
+        throw new Error("Browser did not release the push subscription.");
+      }
+
+      setState("idle");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Could not disable alerts.",
+      );
+    } finally {
+      setPendingAction(null);
     }
   }
 
@@ -144,17 +188,16 @@ export function PushAlerts() {
     );
   }
 
+  const isEnabled = state === "enabled";
+  const isBusy = pendingAction !== null;
+
   return (
     <div className="sm:text-right">
       <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
         Alerts
       </p>
 
-      {state === "enabled" ? (
-        <p className="mt-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.14em] text-amp-white">
-          Alerts enabled
-        </p>
-      ) : state === "unsupported" ? (
+      {state === "unsupported" ? (
         <p className="mt-1.5 max-w-[16rem] font-body text-[10px] uppercase tracking-[0.12em] text-amp-grey">
           This browser does not support push alerts
         </p>
@@ -166,14 +209,20 @@ export function PushAlerts() {
         <>
           <button
             type="button"
-            className="mt-1.5 inline-flex items-center justify-center border border-amp-line bg-transparent px-3 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.18em] text-amp-white transition-colors hover:border-amp-current disabled:cursor-not-allowed disabled:opacity-40"
-            onClick={() => void enableAlerts()}
-            disabled={state === "busy"}
+            className={alertButtonClass}
+            onClick={() => void (isEnabled ? disableAlerts() : enableAlerts())}
+            disabled={isBusy}
           >
-            {state === "busy" ? "Enabling" : "Enable alerts"}
+            {isEnabled
+              ? pendingAction === "disable"
+                ? "Disabling"
+                : "Disable alerts"
+              : pendingAction === "enable"
+                ? "Enabling"
+                : "Enable alerts"}
           </button>
-          {state === "error" && message ? (
-            <p className="mt-1.5 max-w-[16rem] font-body text-[10px] uppercase tracking-[0.12em] text-amp-current">
+          {message ? (
+            <p className="mt-1.5 max-w-[16rem] font-body text-[10px] uppercase tracking-[0.12em] text-amp-current-bright">
               {message}
             </p>
           ) : null}

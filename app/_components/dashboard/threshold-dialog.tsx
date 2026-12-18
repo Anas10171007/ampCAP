@@ -95,7 +95,6 @@ export function ThresholdDialog({
             value={label}
             onChange={(event) => setLabel(event.target.value)}
             maxLength={80}
-            autoFocus
             required
           />
         </div>
@@ -118,7 +117,7 @@ export function ThresholdDialog({
         </div>
 
         {error ? (
-          <p className="border border-amp-current px-3 py-2 font-body text-xs text-amp-current">
+          <p className="border border-amp-current px-3 py-2 font-body text-xs text-amp-current-bright">
             {error}
           </p>
         ) : null}

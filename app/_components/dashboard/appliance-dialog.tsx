@@ -7,6 +7,7 @@ import type { Appliance, AppliancePayload } from "@/app/_lib/dashboard-types";
 import { Dialog } from "./dialog";
 import {
   inputClass,
+  insetFocusRingClass,
   labelClass,
   primaryButton,
   secondaryButton,
@@ -140,9 +141,9 @@ export function ApplianceDialog({
                   type="button"
                   aria-pressed={selectedLibraryId === item.id}
                   onClick={() => chooseLibraryItem(item)}
-                  className={`bg-amp-black px-3 py-2 text-left transition-colors hover:bg-amp-black2 ${
+                  className={`bg-amp-black px-3 py-2 text-left transition-colors hover:bg-amp-black2 ${insetFocusRingClass} ${
                     selectedLibraryId === item.id
-                      ? "text-amp-current"
+                      ? "text-amp-current-bright"
                       : "text-amp-white"
                   }`}
                 >
@@ -167,7 +168,6 @@ export function ApplianceDialog({
               value={name}
               onChange={(event) => setName(event.target.value)}
               maxLength={80}
-              autoFocus={mode === "edit"}
               required
             />
           </div>
@@ -222,7 +222,7 @@ export function ApplianceDialog({
         </div>
 
         {error ? (
-          <p className="border border-amp-current px-3 py-2 font-body text-xs text-amp-current">
+          <p className="border border-amp-current px-3 py-2 font-body text-xs text-amp-current-bright">
             {error}
           </p>
         ) : null}
