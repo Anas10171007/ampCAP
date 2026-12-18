@@ -38,8 +38,13 @@ export type Threshold = {
   proximity: ThresholdProximity;
 };
 
+export type Account = {
+  email: string;
+};
+
 export type DashboardData = {
   householdId: string;
+  account: Account | null;
   cycle: DashboardCycle;
   forecastKwh: number;
   confidence: "poor" | "good";

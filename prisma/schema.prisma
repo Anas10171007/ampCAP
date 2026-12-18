@@ -21,6 +21,31 @@ model Household {
   meterReadings     MeterReading[]
   thresholds        Threshold[]
   pushSubscriptions PushSubscription[]
+  user              User?
+}
+
+/// Optional account layer. Each account owns exactly one household.
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  householdId  String    @unique
+  household    Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  sessions     Session[]
+}
+
+/// Server-side session. Only the SHA-256 hash of the cookie token is stored.
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 /// Browser Web Push subscription. `endpoint` is unique so a device re-enabling
