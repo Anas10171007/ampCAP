@@ -43,7 +43,7 @@ export function MeterReadingsPanel({
           {currentReadings.map((reading) => (
             <div
               key={reading.id}
-              className="flex items-baseline justify-between gap-4 px-4 py-3 sm:px-5"
+              className="flex items-baseline justify-between gap-4 px-4 py-4 sm:px-5"
             >
               <p className="font-body text-[10px] uppercase tracking-[0.14em] text-amp-grey">
                 {formatReadingTime(reading.loggedAt)}

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Big_Shoulders } from "next/font/google";
 import { GrainOverlay } from "./_components/grain-overlay";
 import { PwaRegister } from "./_components/pwa-register";
+import { PALETTE_BLACK } from "./_lib/theme";
 import "./globals.css";
 
 const displayFont = Big_Shoulders({
@@ -44,7 +45,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#c94a3c",
+  themeColor: PALETTE_BLACK,
   colorScheme: "dark",
 };
 

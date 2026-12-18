@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: dark;
   --black: #0a0a09;
   --black2: #121210;
   --panel: #181815;
@@ -43,8 +44,8 @@ body {
 }
 
 ::selection {
-  background-color: var(--current);
-  color: var(--white);
+  background-color: var(--current-bright);
+  color: var(--black);
 }
 
 /* A single trace pulse on the hero circuit. The static trace is always drawn;

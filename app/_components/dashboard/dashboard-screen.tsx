@@ -217,7 +217,7 @@ export function DashboardScreen() {
               Residential electricity
             </p>
             <h1 className="mt-1 font-display text-4xl font-black uppercase leading-none tracking-tight text-amp-white sm:text-5xl">
-              amp<span className="text-amp-current-bright">CAP</span>
+              ampCAP
             </h1>
           </div>
 

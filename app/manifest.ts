@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PALETTE_BLACK } from "./_lib/theme";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -9,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#0a0a09",
-    theme_color: "#c94a3c",
+    background_color: PALETTE_BLACK,
+    theme_color: PALETTE_BLACK,
     icons: [
       {
         src: "/icons/icon-192.png",
