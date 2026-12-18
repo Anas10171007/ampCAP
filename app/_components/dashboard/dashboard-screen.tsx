@@ -13,6 +13,7 @@ import type {
   Threshold,
 } from "@/app/_lib/dashboard-types";
 import { formatCycleRange } from "@/app/_lib/format";
+import { AccountControl } from "./account-control";
 import { ApplianceDialog } from "./appliance-dialog";
 import { AppliancesPanel } from "./appliances-panel";
 import { ForecastHero } from "./forecast-hero";
@@ -221,7 +222,10 @@ export function DashboardScreen() {
             </h1>
           </div>
 
-          <div className="flex w-full items-end justify-between gap-4 sm:w-auto sm:justify-end sm:gap-6">
+          <div className="flex w-full flex-wrap items-end justify-between gap-4 sm:w-auto sm:justify-end sm:gap-6">
+            <AccountControl
+              account={data ? data.account : undefined}
+            />
             <PushAlerts />
 
             <div className="text-right">

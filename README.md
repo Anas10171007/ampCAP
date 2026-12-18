@@ -13,6 +13,15 @@ set.
 - Prisma 7 + PostgreSQL (one Neon database shared by local dev and production)
 - PWA with Web Push alerts
 
+## Accounts
+
+Email and password accounts are optional. Without an account, a household is
+identified by the HTTP-only `ampcap_household` cookie. Signing up attaches the
+browser's existing household to the new account. Sessions use an opaque random
+token stored as a SHA-256 hash in the `Session` table and delivered in the
+HTTP-only `ampcap_session` cookie for 30 days. Passwords are hashed with bcrypt
+(cost 12) through `bcryptjs`.
+
 ## Local setup
 
 ```bash
