@@ -10,7 +10,7 @@ set.
 
 - Next.js 16 (App Router, Turbopack) + TypeScript
 - Tailwind CSS v4
-- Prisma 7 + SQLite
+- Prisma 7 + PostgreSQL (one Neon database shared by local dev and production)
 - PWA with Web Push (planned)
 
 ## Local setup
@@ -32,7 +32,7 @@ Open http://localhost:3000.
 | `npm run build` | Production build |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
-| `npm run db:push` | Sync `prisma/schema.prisma` to the local SQLite database |
+| `npm run db:push` | Sync `prisma/schema.prisma` to the Postgres database in `DATABASE_URL` |
 | `npm run db:generate` | Regenerate Prisma Client into `app/generated/prisma` |
 | `npm run db:studio` | Open Prisma Studio |
 

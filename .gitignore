@@ -41,12 +41,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local SQLite database files
-*.db
-*.db-journal
-*.db-shm
-*.db-wal
-
 # editor / agent tooling state
 .agents/
 .claude/
