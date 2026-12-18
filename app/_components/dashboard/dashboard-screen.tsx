@@ -229,7 +229,7 @@ export function DashboardScreen() {
             />
             <PushAlerts />
 
-            <div className="justify-self-end">
+            <div className="col-span-2 justify-self-end">
               <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
                 Report
               </p>

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { signOut } from "next-auth/react";
 import { useState } from "react";
-import { apiRequest } from "@/app/_lib/api-client";
 import type { Account } from "@/app/_lib/dashboard-types";
 import { secondaryButton, textButton } from "./controls";
 
@@ -15,29 +15,25 @@ export function AccountControl({
   /** undefined while the dashboard is loading, null when signed out. */
   account: Account | null | undefined;
 }) {
-  const [loggingOut, setLoggingOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function logout() {
-    setLoggingOut(true);
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
     setError(null);
 
     try {
-      await apiRequest<{ ok: true }>("/api/auth/logout", { method: "POST" });
-      window.location.reload();
-    } catch (logoutError) {
-      setError(
-        logoutError instanceof Error
-          ? logoutError.message
-          : "Could not log out.",
-      );
-      setLoggingOut(false);
+      await signOut({ redirectTo: "/" });
+    } catch {
+      setError("Could not sign out.");
+      setSigningOut(false);
     }
   }
 
   if (account === undefined) {
     return (
-      <div className="sm:text-right">
+      <div className="min-w-0 sm:text-right">
         <p className={eyebrowClass}>Account</p>
         <p className="mt-1.5 font-body text-[10px] uppercase tracking-[0.14em] text-amp-grey">
           —
@@ -48,31 +44,42 @@ export function AccountControl({
 
   if (account === null) {
     return (
-      <div className="sm:text-right">
+      <div className="min-w-0 sm:text-right">
         <p className={eyebrowClass}>Account</p>
         <Link href="/login" className={`${secondaryButton} mt-1.5`}>
-          Log in
+          Continue with Google
         </Link>
       </div>
     );
   }
 
+  const displayName = account.name?.trim() || account.email;
+  const showEmail = displayName !== account.email;
+
   return (
-    <div className="sm:text-right">
+    <div className="min-w-0 sm:text-right">
       <p className={eyebrowClass}>Account</p>
       <p
         className="mt-1.5 max-w-[14rem] truncate font-body text-[10px] uppercase tracking-[0.14em] text-amp-white"
-        title={account.email}
+        title={displayName}
       >
-        {account.email}
+        {displayName}
       </p>
+      {showEmail ? (
+        <p
+          className="max-w-[14rem] truncate font-body text-[10px] tracking-[0.04em] text-amp-grey"
+          title={account.email}
+        >
+          {account.email}
+        </p>
+      ) : null}
       <button
         type="button"
         className={`${textButton} mt-0.5`}
-        onClick={() => void logout()}
-        disabled={loggingOut}
+        onClick={() => void handleSignOut()}
+        disabled={signingOut}
       >
-        {loggingOut ? "Logging out" : "Log out"}
+        {signingOut ? "Signing out" : "Sign out"}
       </button>
       {error ? (
         <p className="mt-1 max-w-[14rem] font-body text-[10px] text-amp-current-bright">

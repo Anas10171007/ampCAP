@@ -40,6 +40,7 @@ export type Threshold = {
 };
 
 export type Account = {
+  name: string | null;
   email: string;
 };
 

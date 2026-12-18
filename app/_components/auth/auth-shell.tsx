@@ -33,7 +33,7 @@ export function AuthShell({
       </header>
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 items-start justify-center px-4 py-10 sm:px-6 sm:py-16">
-        <div className="w-full max-w-md border border-amp-line bg-amp-panel">
+        <div className="w-full max-w-md border border-amp-line border-t-amp-current bg-amp-panel">
           <div className="border-b border-amp-line px-5 py-4 sm:px-6">
             <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
               {eyebrow}
