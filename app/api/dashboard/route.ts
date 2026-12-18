@@ -7,6 +7,7 @@ import {
 } from "@/app/_lib/forecast";
 import { ensureFixedThreshold, getHousehold } from "@/app/_lib/household";
 import { prisma } from "@/app/_lib/prisma";
+import { notifyEligibleThresholds } from "@/app/_lib/threshold-alerts-server";
 
 export async function GET() {
   const now = new Date();
@@ -39,6 +40,15 @@ export async function GET() {
   // Forecast comes from appliances and cycle length only. Meter readings feed
   // the confidence indicator and nothing else.
   const forecast = roundKwh(forecastKwh(appliances, cycle.days), 2);
+
+  // Day-based alert check on dashboard load, so a threshold whose predicted
+  // crossing day arrives with time passing can fire without an edit that day.
+  await notifyEligibleThresholds({
+    household,
+    cycle,
+    forecastKwh: forecast,
+    now,
+  });
 
   return Response.json({
     householdId: household.id,

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  crossedThresholds,
-  processThresholdCrossings,
+  dailyRateKwh,
+  eligibleThresholds,
+  predictedCrossingDay,
+  processEligibleThresholds,
   thresholdAlertPayload,
   type AlertThreshold,
   type ThresholdAlertPayload,
@@ -13,10 +15,16 @@ const FIXED: AlertThreshold = {
   unitValue: 200,
 };
 
-const CUSTOM_220: AlertThreshold = {
-  id: "custom-220",
-  label: "Monthly target",
-  unitValue: 220,
+const CUSTOM_150: AlertThreshold = {
+  id: "custom-150",
+  label: "Low target",
+  unitValue: 150,
+};
+
+const CUSTOM_170: AlertThreshold = {
+  id: "custom-170",
+  label: "Mid target",
+  unitValue: 170,
 };
 
 function createClaimStore() {
@@ -29,112 +37,205 @@ function createClaimStore() {
   };
 }
 
-describe("crossedThresholds", () => {
-  it("returns every threshold the forecast moves from at or below to above", () => {
-    const thresholds = [
-      FIXED,
-      { id: "custom-180", label: "Low target", unitValue: 180 },
-      CUSTOM_220,
-      { id: "custom-250", label: "High target", unitValue: 250 },
-    ];
-
-    const crossed = crossedThresholds(190, 230, thresholds);
-
-    expect(crossed.map((threshold) => threshold.id)).toEqual([
-      FIXED.id,
-      CUSTOM_220.id,
-    ]);
+describe("dailyRateKwh", () => {
+  it("divides the full-cycle forecast by the cycle length", () => {
+    expect(dailyRateKwh(300, 30)).toBe(10);
+    expect(dailyRateKwh(224.53, 31)).toBeCloseTo(7.2429, 4);
   });
 
-  it("crosses when the forecast starts exactly on the threshold", () => {
-    expect(crossedThresholds(200, 200.01, [FIXED])).toEqual([FIXED]);
-    expect(crossedThresholds(200, 200, [FIXED])).toEqual([]);
-  });
-
-  it("does not fire while the forecast is already above the threshold", () => {
-    expect(crossedThresholds(200.01, 260, [FIXED])).toEqual([]);
-  });
-
-  it("does not fire when the forecast drops", () => {
-    expect(crossedThresholds(230, 190, [FIXED, CUSTOM_220])).toEqual([]);
-  });
-
-  it("handles custom thresholds without any fixed threshold present", () => {
-    expect(crossedThresholds(180, 221, [CUSTOM_220])).toEqual([CUSTOM_220]);
+  it("returns zero for zero, negative, or invalid inputs", () => {
+    expect(dailyRateKwh(0, 30)).toBe(0);
+    expect(dailyRateKwh(-10, 30)).toBe(0);
+    expect(dailyRateKwh(Number.NaN, 30)).toBe(0);
+    expect(dailyRateKwh(300, 0)).toBe(0);
   });
 });
 
-describe("processThresholdCrossings", () => {
-  it("fires once at the crossing, stays silent while still over, and fires again next cycle", async () => {
+describe("predictedCrossingDay", () => {
+  it("maps each threshold to its projected day at the current daily rate", () => {
+    expect(predictedCrossingDay(150, 300, 30)).toBe(15);
+    expect(predictedCrossingDay(170, 300, 30)).toBe(17);
+    expect(predictedCrossingDay(200, 300, 30)).toBe(20);
+  });
+
+  it("returns null instead of dividing by a zero daily rate", () => {
+    expect(predictedCrossingDay(200, 0, 30)).toBeNull();
+    expect(predictedCrossingDay(200, 300, 0)).toBeNull();
+  });
+});
+
+describe("eligibleThresholds", () => {
+  const thresholds = [CUSTOM_150, CUSTOM_170, FIXED];
+
+  it("does not fire all thresholds on the day one edit jumps the forecast past them", () => {
+    // A single edit on day 10 raises the forecast from 100 to 300 kWh.
+    // At 300 kWh over 30 days, the projected crossings are days 15, 17, 20.
+    expect(
+      eligibleThresholds({
+        thresholds,
+        forecastKwh: 300,
+        cycleDays: 30,
+        currentDayOfCycle: 10,
+      }),
+    ).toEqual([]);
+  });
+
+  it("releases thresholds one by one as their predicted days arrive", () => {
+    const eligibleOn = (day: number) =>
+      eligibleThresholds({
+        thresholds,
+        forecastKwh: 300,
+        cycleDays: 30,
+        currentDayOfCycle: day,
+      }).map((threshold) => threshold.id);
+
+    expect(eligibleOn(14)).toEqual([]);
+    expect(eligibleOn(15)).toEqual([CUSTOM_150.id]);
+    expect(eligibleOn(16)).toEqual([CUSTOM_150.id]);
+    expect(eligibleOn(17)).toEqual([CUSTOM_150.id, CUSTOM_170.id]);
+    expect(eligibleOn(19)).toEqual([CUSTOM_150.id, CUSTOM_170.id]);
+    expect(eligibleOn(20)).toEqual([
+      CUSTOM_150.id,
+      CUSTOM_170.id,
+      FIXED.id,
+    ]);
+    expect(eligibleOn(30)).toEqual([
+      CUSTOM_150.id,
+      CUSTOM_170.id,
+      FIXED.id,
+    ]);
+  });
+
+  it("treats the exact predicted day as eligible", () => {
+    expect(
+      eligibleThresholds({
+        thresholds: [CUSTOM_150],
+        forecastKwh: 300,
+        cycleDays: 30,
+        currentDayOfCycle: 15,
+      }),
+    ).toEqual([CUSTOM_150]);
+  });
+
+  it("makes nothing eligible when the daily rate is zero", () => {
+    expect(
+      eligibleThresholds({
+        thresholds,
+        forecastKwh: 0,
+        cycleDays: 30,
+        currentDayOfCycle: 30,
+      }),
+    ).toEqual([]);
+  });
+
+  it("works for custom thresholds without a fixed threshold", () => {
+    expect(
+      eligibleThresholds({
+        thresholds: [CUSTOM_170],
+        forecastKwh: 300,
+        cycleDays: 30,
+        currentDayOfCycle: 17,
+      }),
+    ).toEqual([CUSTOM_170]);
+  });
+});
+
+describe("processEligibleThresholds", () => {
+  it("fires once per threshold on its predicted day, not all at once", async () => {
     const claim = createClaimStore();
     const sent: ThresholdAlertPayload[] = [];
     const send = async (payload: ThresholdAlertPayload) => {
       sent.push(payload);
     };
+    const thresholds = [CUSTOM_150, CUSTOM_170, FIXED];
+    const cycleOne = new Date("2026-11-01T00:00:00.000Z");
+
+    const check = (currentDayOfCycle: number) =>
+      processEligibleThresholds({
+        thresholds,
+        cycleStart: cycleOne,
+        forecastKwh: 300,
+        cycleDays: 30,
+        currentDayOfCycle,
+        claim,
+        send,
+      });
+
+    expect(await check(10)).toEqual([]);
+    expect(sent).toHaveLength(0);
+
+    expect(await check(15)).toEqual([CUSTOM_150.id]);
+    expect(sent).toHaveLength(1);
+
+    // The same threshold stays silent while it is already eligible.
+    expect(await check(16)).toEqual([]);
+    expect(sent).toHaveLength(1);
+
+    expect(await check(17)).toEqual([CUSTOM_170.id]);
+    expect(sent).toHaveLength(2);
+
+    expect(await check(20)).toEqual([FIXED.id]);
+    expect(sent).toHaveLength(3);
+
+    expect(await check(25)).toEqual([]);
+    expect(sent).toHaveLength(3);
+  });
+
+  it("becomes eligible from time passing alone", async () => {
+    const claim = createClaimStore();
+    const sent: string[] = [];
+    const cycleStart = new Date("2026-11-01T00:00:00.000Z");
+
+    const check = (currentDayOfCycle: number) =>
+      processEligibleThresholds({
+        thresholds: [CUSTOM_150],
+        cycleStart,
+        forecastKwh: 300,
+        cycleDays: 30,
+        currentDayOfCycle,
+        claim,
+        send: async (payload) => {
+          sent.push(payload.title);
+        },
+      });
+
+    expect(await check(14)).toEqual([]);
+    expect(sent).toHaveLength(0);
+    expect(await check(15)).toEqual([CUSTOM_150.id]);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("fires again in the next billing cycle", async () => {
+    const claim = createClaimStore();
+    const sent: string[] = [];
+    const send = async (payload: ThresholdAlertPayload) => {
+      sent.push(payload.title);
+    };
 
     const cycleOne = new Date("2026-11-01T00:00:00.000Z");
     const cycleTwo = new Date("2026-12-01T00:00:00.000Z");
-    const thresholds = [FIXED, CUSTOM_220];
 
-    // 190 -> 210 crosses the fixed 200 threshold only.
-    const first = await processThresholdCrossings({
-      thresholds,
+    await processEligibleThresholds({
+      thresholds: [CUSTOM_150],
       cycleStart: cycleOne,
-      beforeForecastKwh: 190,
-      afterForecastKwh: 210,
+      forecastKwh: 300,
+      cycleDays: 30,
+      currentDayOfCycle: 15,
       claim,
       send,
     });
-    expect(first).toEqual([FIXED.id]);
     expect(sent).toHaveLength(1);
 
-    // 210 -> 215: fixed 200 is still over and custom 220 is still below.
-    const stillOver = await processThresholdCrossings({
-      thresholds,
-      cycleStart: cycleOne,
-      beforeForecastKwh: 210,
-      afterForecastKwh: 215,
-      claim,
-      send,
-    });
-    expect(stillOver).toEqual([]);
-    expect(sent).toHaveLength(1);
-
-    // 215 -> 230 crosses the custom 220 threshold once.
-    const customCrossing = await processThresholdCrossings({
-      thresholds,
-      cycleStart: cycleOne,
-      beforeForecastKwh: 215,
-      afterForecastKwh: 230,
-      claim,
-      send,
-    });
-    expect(customCrossing).toEqual([CUSTOM_220.id]);
-    expect(sent).toHaveLength(2);
-
-    // A replayed crossing in the same cycle is blocked by the claim.
-    const replay = await processThresholdCrossings({
-      thresholds,
-      cycleStart: cycleOne,
-      beforeForecastKwh: 190,
-      afterForecastKwh: 230,
-      claim,
-      send,
-    });
-    expect(replay).toEqual([]);
-    expect(sent).toHaveLength(2);
-
-    // Next billing cycle: the forecast starts below and crosses again.
-    const nextCycle = await processThresholdCrossings({
-      thresholds,
+    await processEligibleThresholds({
+      thresholds: [CUSTOM_150],
       cycleStart: cycleTwo,
-      beforeForecastKwh: 190,
-      afterForecastKwh: 230,
+      forecastKwh: 300,
+      cycleDays: 30,
+      currentDayOfCycle: 15,
       claim,
       send,
     });
-    expect(nextCycle).toEqual([FIXED.id, CUSTOM_220.id]);
-    expect(sent).toHaveLength(4);
+    expect(sent).toHaveLength(2);
   });
 
   it("claims atomically so concurrent checks send only one alert", async () => {
@@ -143,27 +244,22 @@ describe("processThresholdCrossings", () => {
     const send = async () => {
       sends += 1;
     };
+    const args = {
+      thresholds: [CUSTOM_150],
+      cycleStart: new Date("2026-11-01T00:00:00.000Z"),
+      forecastKwh: 300,
+      cycleDays: 30,
+      currentDayOfCycle: 15,
+      claim,
+      send,
+    };
 
     const results = await Promise.all([
-      processThresholdCrossings({
-        thresholds: [FIXED],
-        cycleStart: new Date("2026-11-01T00:00:00.000Z"),
-        beforeForecastKwh: 199,
-        afterForecastKwh: 201,
-        claim,
-        send,
-      }),
-      processThresholdCrossings({
-        thresholds: [FIXED],
-        cycleStart: new Date("2026-11-01T00:00:00.000Z"),
-        beforeForecastKwh: 199,
-        afterForecastKwh: 201,
-        claim,
-        send,
-      }),
+      processEligibleThresholds(args),
+      processEligibleThresholds(args),
     ]);
 
-    expect(results.flat()).toEqual([FIXED.id]);
+    expect(results.flat()).toEqual([CUSTOM_150.id]);
     expect(sends).toBe(1);
   });
 
@@ -171,34 +267,60 @@ describe("processThresholdCrossings", () => {
     const claim = createClaimStore();
     const sent: string[] = [];
 
-    const notified = await processThresholdCrossings({
-      thresholds: [FIXED, CUSTOM_220],
+    const notified = await processEligibleThresholds({
+      thresholds: [CUSTOM_150, CUSTOM_170],
       cycleStart: new Date("2026-11-01T00:00:00.000Z"),
-      beforeForecastKwh: 190,
-      afterForecastKwh: 230,
+      forecastKwh: 300,
+      cycleDays: 30,
+      currentDayOfCycle: 20,
       claim,
       send: async (payload) => {
-        if (payload.title.includes(FIXED.label)) {
+        if (payload.title.includes(CUSTOM_150.label)) {
           throw new Error("push service unavailable");
         }
         sent.push(payload.title);
       },
     });
 
-    expect(notified).toEqual([FIXED.id, CUSTOM_220.id]);
+    expect(notified).toEqual([CUSTOM_150.id, CUSTOM_170.id]);
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toContain(CUSTOM_220.label);
+    expect(sent[0]).toContain(CUSTOM_170.label);
   });
 
-  it("does not claim or send when no threshold crosses", async () => {
+  it("does not claim or send when the daily rate is zero", async () => {
     let claimed = 0;
     let sent = 0;
 
-    const result = await processThresholdCrossings({
-      thresholds: [FIXED, CUSTOM_220],
+    const result = await processEligibleThresholds({
+      thresholds: [CUSTOM_150, FIXED],
       cycleStart: new Date("2026-11-01T00:00:00.000Z"),
-      beforeForecastKwh: 150,
-      afterForecastKwh: 190,
+      forecastKwh: 0,
+      cycleDays: 30,
+      currentDayOfCycle: 30,
+      claim: async () => {
+        claimed += 1;
+        return true;
+      },
+      send: async () => {
+        sent += 1;
+      },
+    });
+
+    expect(result).toEqual([]);
+    expect(claimed).toBe(0);
+    expect(sent).toBe(0);
+  });
+
+  it("does not claim or send before any predicted day arrives", async () => {
+    let claimed = 0;
+    let sent = 0;
+
+    const result = await processEligibleThresholds({
+      thresholds: [CUSTOM_150, CUSTOM_170, FIXED],
+      cycleStart: new Date("2026-11-01T00:00:00.000Z"),
+      forecastKwh: 300,
+      cycleDays: 30,
+      currentDayOfCycle: 10,
       claim: async () => {
         claimed += 1;
         return true;
@@ -233,13 +355,13 @@ describe("thresholdAlertPayload", () => {
 
   it("mentions the custom threshold's own limit", () => {
     const payload = thresholdAlertPayload(
-      CUSTOM_220,
+      CUSTOM_170,
       231,
       new Date("2026-11-01T00:00:00.000Z"),
     );
 
     expect(payload.body).toBe(
-      "Projected use this cycle is 231.00 kWh, above the 220 kWh limit.",
+      "Projected use this cycle is 231.00 kWh, above the 170 kWh limit.",
     );
   });
 });

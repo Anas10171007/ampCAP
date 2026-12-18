@@ -1,47 +1,10 @@
 import type { BillingCycle } from "./cycle";
-import { getBillingCycle } from "./cycle";
-import { forecastKwh, roundKwh } from "./forecast";
+import { getBillingCycle, getDayOfCycle } from "./cycle";
+import { forecastKwh as calculateForecastKwh, roundKwh } from "./forecast";
 import { ensureFixedThreshold } from "./household";
 import { prisma } from "./prisma";
 import { sendPushToHousehold } from "./push";
-import { processThresholdCrossings } from "./threshold-alerts";
-
-export type ForecastSnapshot = {
-  cycle: BillingCycle;
-  forecastKwh: number;
-};
-
-/**
- * Captures the cycle and forecast *before* a mutation changes appliances.
- * Uses the same rounding as GET /api/dashboard so crossing decisions match the
- * forecast the household actually sees.
- */
-export async function readForecastSnapshot(
-  household: { id: string; cycleStartDay: number },
-  now: Date = new Date(),
-): Promise<ForecastSnapshot> {
-  const cycle = getBillingCycle(now, household.cycleStartDay);
-  const appliances = await prisma.appliance.findMany({
-    where: { householdId: household.id },
-    select: { wattage: true, hoursPerDay: true },
-  });
-
-  return {
-    cycle,
-    forecastKwh: roundKwh(forecastKwh(appliances, cycle.days), 2),
-  };
-}
-
-async function readForecastForCycle(
-  householdId: string,
-  cycle: BillingCycle,
-): Promise<number> {
-  const appliances = await prisma.appliance.findMany({
-    where: { householdId },
-    select: { wattage: true, hoursPerDay: true },
-  });
-  return roundKwh(forecastKwh(appliances, cycle.days), 2);
-}
+import { processEligibleThresholds } from "./threshold-alerts";
 
 async function claimThresholdNotification(
   thresholdId: string,
@@ -55,39 +18,76 @@ async function claimThresholdNotification(
 }
 
 /**
- * Call immediately after a mutation. Compares the pre-mutation snapshot with
- * the recomputed forecast and notifies once per crossed threshold per cycle.
- * Alerting errors are logged and never fail an otherwise successful mutation.
+ * Checks every threshold against the current cycle day and projected daily
+ * rate. Safe to call from dashboard loads and mutations: the notification claim
+ * makes repeated checks no-ops once a threshold has fired this cycle.
  */
-export async function notifyThresholdCrossingsAfterMutation({
+export async function notifyEligibleThresholds({
   household,
-  before,
+  cycle,
+  forecastKwh,
+  now = new Date(),
 }: {
   household: { id: string; cycleStartDay: number };
-  before: ForecastSnapshot;
+  cycle: BillingCycle;
+  forecastKwh: number;
+  now?: Date;
 }): Promise<string[]> {
   try {
-    const afterForecastKwh = await readForecastForCycle(
-      household.id,
-      before.cycle,
-    );
-    if (afterForecastKwh <= before.forecastKwh) return [];
-
     await ensureFixedThreshold(household.id);
     const thresholds = await prisma.threshold.findMany({
       where: { householdId: household.id },
       select: { id: true, label: true, unitValue: true },
     });
 
-    return await processThresholdCrossings({
+    return await processEligibleThresholds({
       thresholds,
-      cycleStart: before.cycle.start,
-      beforeForecastKwh: before.forecastKwh,
-      afterForecastKwh,
+      cycleStart: cycle.start,
+      forecastKwh,
+      cycleDays: cycle.days,
+      currentDayOfCycle: getDayOfCycle(now, cycle),
       claim: claimThresholdNotification,
       send: async (payload) => {
         await sendPushToHousehold(household.id, payload);
       },
+    });
+  } catch (error) {
+    console.error(
+      "Threshold alert check failed.",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+    return [];
+  }
+}
+
+/**
+ * Call immediately after an appliance mutation (and after reading creation).
+ * Recomputes the current cycle and forecast, then applies the same day-based
+ * eligibility check used by dashboard loads.
+ */
+export async function notifyEligibleThresholdsAfterMutation({
+  household,
+  now = new Date(),
+}: {
+  household: { id: string; cycleStartDay: number };
+  now?: Date;
+}): Promise<string[]> {
+  try {
+    const cycle = getBillingCycle(now, household.cycleStartDay);
+    const appliances = await prisma.appliance.findMany({
+      where: { householdId: household.id },
+      select: { wattage: true, hoursPerDay: true },
+    });
+    const forecastKwh = roundKwh(
+      calculateForecastKwh(appliances, cycle.days),
+      2,
+    );
+
+    return await notifyEligibleThresholds({
+      household,
+      cycle,
+      forecastKwh,
+      now,
     });
   } catch (error) {
     console.error(

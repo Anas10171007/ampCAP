@@ -21,8 +21,8 @@ export function ForecastHero({
             Projected this cycle
           </p>
 
-          <div className="mt-3 flex items-end gap-3 overflow-hidden">
-            <span className="block translate-y-[0.06em] font-display text-[clamp(4.5rem,17vw,11rem)] font-black uppercase leading-[0.62] tracking-[-0.045em] text-amp-white">
+          <div className="mt-3 flex items-end gap-3">
+            <span className="block font-display text-[clamp(4.5rem,17vw,11rem)] font-black uppercase leading-[0.9] tracking-[-0.045em] text-amp-white">
               {formatKwh(data.forecastKwh)}
             </span>
             <span className="mb-2 shrink-0 font-body text-[10px] font-semibold uppercase tracking-[0.22em] text-amp-grey">

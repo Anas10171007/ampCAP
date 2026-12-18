@@ -1,5 +1,4 @@
 import { formatKwh } from "./format";
-import { thresholdProximity } from "./forecast";
 
 export type AlertThreshold = {
   id: string;
@@ -23,27 +22,56 @@ export type ThresholdAlertSender = (
   payload: ThresholdAlertPayload,
 ) => Promise<void>;
 
+/** Projected kWh per day across the billing cycle. Zero when there is no use. */
+export function dailyRateKwh(forecastKwh: number, cycleDays: number): number {
+  if (
+    !Number.isFinite(forecastKwh) ||
+    forecastKwh <= 0 ||
+    !Number.isFinite(cycleDays) ||
+    cycleDays <= 0
+  ) {
+    return 0;
+  }
+  return forecastKwh / cycleDays;
+}
+
 /**
- * A threshold crosses only when the forecast was at or below its limit before
- * the change and is strictly above it after the change. This mirrors
- * `thresholdProximity(...).exceeded` flipping from false to true.
+ * Day of the cycle on which the current projected daily rate reaches a
+ * threshold. Returns null when the daily rate is zero, so nothing is eligible
+ * and callers never divide by zero.
  */
-export function crossedThresholds<T extends AlertThreshold>(
-  beforeForecastKwh: number,
-  afterForecastKwh: number,
-  thresholds: readonly T[],
-): T[] {
-  return thresholds.filter((threshold) => {
-    const wasExceeded = thresholdProximity(
-      beforeForecastKwh,
-      threshold.unitValue,
-    ).exceeded;
-    const isExceeded = thresholdProximity(
-      afterForecastKwh,
-      threshold.unitValue,
-    ).exceeded;
-    return !wasExceeded && isExceeded;
-  });
+export function predictedCrossingDay(
+  unitValue: number,
+  forecastKwh: number,
+  cycleDays: number,
+): number | null {
+  const dailyRate = dailyRateKwh(forecastKwh, cycleDays);
+  if (dailyRate === 0) return null;
+  return unitValue / dailyRate;
+}
+
+/**
+ * A threshold becomes eligible on the day its projected crossing day arrives,
+ * not when the forecast total first exceeds the threshold. This keeps several
+ * thresholds from firing together after one large appliance edit.
+ */
+export function eligibleThresholds<T extends AlertThreshold>({
+  thresholds,
+  forecastKwh,
+  cycleDays,
+  currentDayOfCycle,
+}: {
+  thresholds: readonly T[];
+  forecastKwh: number;
+  cycleDays: number;
+  currentDayOfCycle: number;
+}): T[] {
+  const dailyRate = dailyRateKwh(forecastKwh, cycleDays);
+  if (dailyRate === 0 || !Number.isFinite(currentDayOfCycle)) return [];
+
+  return thresholds.filter(
+    (threshold) => currentDayOfCycle >= threshold.unitValue / dailyRate,
+  );
 }
 
 export function thresholdAlertPayload(
@@ -60,47 +88,46 @@ export function thresholdAlertPayload(
 }
 
 /**
- * Claims and sends at most one alert per crossed threshold per cycle. Claiming
+ * Claims and sends at most one alert per eligible threshold per cycle. Claiming
  * is a separate step so the database can atomically reject duplicate alerts
- * when two mutations cross the same threshold concurrently.
+ * when dashboard loads and mutations check the same day concurrently.
  */
-export async function processThresholdCrossings({
+export async function processEligibleThresholds({
   thresholds,
   cycleStart,
-  beforeForecastKwh,
-  afterForecastKwh,
+  forecastKwh,
+  cycleDays,
+  currentDayOfCycle,
   claim,
   send,
 }: {
   thresholds: readonly AlertThreshold[];
   cycleStart: Date;
-  beforeForecastKwh: number;
-  afterForecastKwh: number;
+  forecastKwh: number;
+  cycleDays: number;
+  currentDayOfCycle: number;
   claim: ThresholdAlertClaim;
   send: ThresholdAlertSender;
 }): Promise<string[]> {
-  const crossed = crossedThresholds(
-    beforeForecastKwh,
-    afterForecastKwh,
+  const eligible = eligibleThresholds({
     thresholds,
-  );
+    forecastKwh,
+    cycleDays,
+    currentDayOfCycle,
+  });
   const notifiedThresholdIds: string[] = [];
 
-  for (const threshold of crossed) {
+  for (const threshold of eligible) {
     const claimed = await claim(threshold.id, cycleStart);
     if (!claimed) continue;
 
     notifiedThresholdIds.push(threshold.id);
-    const payload = thresholdAlertPayload(
-      threshold,
-      afterForecastKwh,
-      cycleStart,
-    );
+    const payload = thresholdAlertPayload(threshold, forecastKwh, cycleStart);
 
     try {
       await send(payload);
     } catch {
-      // Delivery is best-effort once the crossing is recorded; one failed
+      // Delivery is best-effort once the eligibility is recorded; one failed
       // send must not block the mutation or alerts for other thresholds.
     }
   }

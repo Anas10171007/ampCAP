@@ -46,8 +46,7 @@ function pktCalendarDate(instant: Date): {
 export function getBillingCycle(
   now: Date,
   cycleStartDay: number = DEFAULT_CYCLE_START_DAY,
-): BillingCycle {
-  if (Number.isNaN(now.getTime())) {
+): BillingCycle {  if (Number.isNaN(now.getTime())) {
     throw new RangeError("now must be a valid Date");
   }
   if (!Number.isFinite(cycleStartDay)) {
@@ -72,4 +71,21 @@ export function getBillingCycle(
   const days = Math.round((end.getTime() - start.getTime()) / DAY_MS);
 
   return { start, end, days };
+}
+
+/**
+ * Current day number of the billing cycle, starting at 1 on the cycle's first
+ * day and ending at `cycle.days`. The value is clamped so a caller using a
+ * stale cycle cannot produce an out-of-range day.
+ */
+export function getDayOfCycle(now: Date, cycle: BillingCycle): number {
+  if (Number.isNaN(now.getTime())) {
+    throw new RangeError("now must be a valid Date");
+  }
+
+  const elapsedDays = Math.floor(
+    (now.getTime() - cycle.start.getTime()) / DAY_MS,
+  );
+  const day = elapsedDays + 1;
+  return Math.min(Math.max(day, 1), cycle.days);
 }

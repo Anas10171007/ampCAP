@@ -1,9 +1,6 @@
 import { getHousehold } from "@/app/_lib/household";
 import { prisma } from "@/app/_lib/prisma";
-import {
-  notifyThresholdCrossingsAfterMutation,
-  readForecastSnapshot,
-} from "@/app/_lib/threshold-alerts-server";
+import { notifyEligibleThresholdsAfterMutation } from "@/app/_lib/threshold-alerts-server";
 import {
   parseMeterReadingCreate,
   readJsonObject,
@@ -30,7 +27,6 @@ export async function POST(request: Request) {
   }
 
   const household = await getHousehold();
-  const before = await readForecastSnapshot(household);
   const reading = await prisma.meterReading.create({
     data: {
       householdId: household.id,
@@ -39,9 +35,10 @@ export async function POST(request: Request) {
     },
   });
 
-  // Readings do not feed the forecast, so this check is a no-op today. It is
-  // wired in so every reading/appliance mutation shares the same trigger path.
-  await notifyThresholdCrossingsAfterMutation({ household, before });
+  // Readings do not feed the forecast or alert eligibility; they only change
+  // confidence. This call keeps the same alert path on every mutation and can
+  // still notice a threshold whose predicted day arrived with time passing.
+  await notifyEligibleThresholdsAfterMutation({ household });
 
   return Response.json({ reading }, { status: 201 });
 }

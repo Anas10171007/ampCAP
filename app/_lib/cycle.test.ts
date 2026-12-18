@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getBillingCycle } from "./cycle";
+import { getBillingCycle, getDayOfCycle } from "./cycle";
 
 describe("getBillingCycle — default start day 1 (calendar months in PKT)", () => {
   it("maps mid-December 2026 to 1 Dec 00:00 PKT – 1 Jan 00:00 PKT", () => {
@@ -37,6 +37,40 @@ describe("getBillingCycle — default start day 1 (calendar months in PKT)", () 
     expect(cycle.start.toISOString()).toBe("2028-01-31T19:00:00.000Z");
     expect(cycle.end.toISOString()).toBe("2028-02-29T19:00:00.000Z");
     expect(cycle.days).toBe(29);
+  });
+});
+
+describe("getDayOfCycle", () => {
+  const cycle = getBillingCycle(new Date("2026-12-18T06:00:00.000Z"), 1);
+
+  it("starts at day 1 on the cycle's first day", () => {
+    expect(getDayOfCycle(new Date(cycle.start), cycle)).toBe(1);
+  });
+
+  it("counts whole PKT days into the cycle", () => {
+    // 14 Dec 2026 00:00 PKT is 13 Dec 19:00 UTC.
+    expect(getDayOfCycle(new Date("2026-12-13T19:00:00.000Z"), cycle)).toBe(14);
+    expect(getDayOfCycle(new Date("2026-12-18T06:00:00.000Z"), cycle)).toBe(18);
+  });
+
+  it("returns the last day during the final day of the cycle", () => {
+    expect(getDayOfCycle(new Date("2026-12-31T18:59:59.999Z"), cycle)).toBe(31);
+  });
+
+  it("clamps values outside the cycle", () => {
+    expect(getDayOfCycle(new Date("2026-11-30T18:59:59.999Z"), cycle)).toBe(1);
+    expect(getDayOfCycle(new Date(cycle.end), cycle)).toBe(cycle.days);
+  });
+
+  it("uses the same day count for a custom cycle start day", () => {
+    const customCycle = getBillingCycle(
+      new Date("2026-12-18T06:00:00.000Z"),
+      10,
+    );
+    expect(getDayOfCycle(new Date(customCycle.start), customCycle)).toBe(1);
+    expect(getDayOfCycle(new Date("2026-12-23T06:00:00.000Z"), customCycle)).toBe(
+      14,
+    );
   });
 });
 
