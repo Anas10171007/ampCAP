@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveBillingCycle } from "./cycle";
 import {
   dailyRateKwh,
   eligibleThresholds,
@@ -235,6 +236,45 @@ describe("processEligibleThresholds", () => {
       claim,
       send,
     });
+    expect(sent).toHaveLength(2);
+  });
+
+  it("fires again after a manual cycle start, then stays silent for that cycle", async () => {
+    const claim = createClaimStore();
+    const sent: string[] = [];
+    const send = async (payload: ThresholdAlertPayload) => {
+      sent.push(payload.title);
+    };
+
+    const now = new Date("2026-12-18T06:00:00.000Z");
+    const automaticCycle = resolveBillingCycle(now, {
+      cycleStartDay: 1,
+      cycleStartDate: null,
+    });
+    const manualCycle = resolveBillingCycle(now, {
+      cycleStartDay: 1,
+      // 5 Dec 2026 00:00 PKT.
+      cycleStartDate: new Date("2026-12-04T19:00:00.000Z"),
+    });
+
+    const check = (cycleStart: Date) =>
+      processEligibleThresholds({
+        thresholds: [CUSTOM_150],
+        cycleStart,
+        forecastKwh: 300,
+        cycleDays: 31,
+        currentDayOfCycle: 20,
+        claim,
+        send,
+      });
+
+    expect(await check(automaticCycle.start)).toEqual([CUSTOM_150.id]);
+    expect(sent).toHaveLength(1);
+
+    expect(await check(manualCycle.start)).toEqual([CUSTOM_150.id]);
+    expect(sent).toHaveLength(2);
+
+    expect(await check(manualCycle.start)).toEqual([]);
     expect(sent).toHaveLength(2);
   });
 

@@ -22,6 +22,7 @@ export async function GET() {
     appliances,
     readings,
     cycleStartDay: household.cycleStartDay,
+    cycleStartDate: household.cycleStartDate,
   });
 
   return new Response(csv, {

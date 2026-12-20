@@ -10,12 +10,18 @@ datasource db {
   provider = "postgresql"
 }
 
-/// Singleton household row. Billing cycles start at 00:00 Pakistan time
-/// (Asia/Karachi, UTC+5) on `cycleStartDay` of each month and run until the
-/// same day of the following month.
+/// Singleton household row. Without a manual cycle, billing cycles start at
+/// 00:00 Pakistan time (Asia/Karachi, UTC+5) on `cycleStartDay` of each month
+/// and run until the same day of the following month. A manual `cycleStartDate`
+/// replaces that calendar anchor with one fixed window until another manual
+/// cycle is started.
 model Household {
   id                String             @id @default(cuid())
   cycleStartDay     Int                @default(1)
+  /// Manual cycle start instant (00:00 PKT). Null means automatic calendar mode.
+  cycleStartDate    DateTime?
+  meterId           String?
+  meterOwnerName    String?
   createdAt         DateTime           @default(now())
   appliances        Appliance[]
   meterReadings     MeterReading[]
@@ -57,8 +63,10 @@ model MeterReading {
   id          String    @id @default(cuid())
   householdId String
   household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  value       Float
-  loggedAt    DateTime  @default(now())
+  value        Float
+  loggedAt     DateTime  @default(now())
+  /// True for the reading submitted with a manual cycle start.
+  isCycleStart Boolean   @default(false)
 
   @@index([householdId, loggedAt])
 }

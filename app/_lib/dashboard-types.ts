@@ -3,6 +3,7 @@ export type DashboardCycle = {
   end: string;
   days: number;
   startDay: number;
+  overdue: boolean;
 };
 
 export type Appliance = {

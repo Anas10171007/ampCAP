@@ -45,12 +45,16 @@ export function formatPercent(value: number): string {
   })}%`;
 }
 
+export function formatCycleDate(date: Date): string {
+  return CYCLE_DATE_FORMATTER.format(date);
+}
+
 export function formatCycleRange(cycle: DashboardCycle): string {
-  const start = CYCLE_DATE_FORMATTER.format(new Date(cycle.start));
+  const start = formatCycleDate(new Date(cycle.start));
   // `cycle.end` is the exclusive start of the next cycle (00:00 PKT), so show
   // the last calendar day included in this cycle.
   const lastDay = new Date(new Date(cycle.end).getTime() - 1);
-  const end = CYCLE_DATE_FORMATTER.format(lastDay);
+  const end = formatCycleDate(lastDay);
   return `${start} — ${end}`.toUpperCase();
 }
 

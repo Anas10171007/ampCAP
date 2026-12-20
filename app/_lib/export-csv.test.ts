@@ -111,3 +111,76 @@ describe("buildCsvExport", () => {
     );
   });
 });
+
+describe("buildCsvExport — manual cycle", () => {
+  // 5 Dec 2026 00:00 PKT.
+  const MANUAL_START = new Date("2026-12-04T19:00:00.000Z");
+
+  it("uses the manual window for readings at or after the started cycle", () => {
+    const csv = buildCsvExport({
+      appliances: FRIDGE,
+      readings: [
+        { value: 1200, loggedAt: MANUAL_START },
+        { value: 1250, loggedAt: new Date("2026-12-18T05:32:18.354Z") },
+      ],
+      cycleStartDay: 1,
+      cycleStartDate: MANUAL_START,
+      now: NOW,
+    });
+
+    expect(lines(csv).slice(1)).toEqual([
+      `2026-12-05,2027-01-04,2026-12-04T19:00:00.000Z,1200,2,133.92,${FORECAST_BASIS}`,
+      `2026-12-05,2027-01-04,2026-12-18T05:32:18.354Z,1250,2,133.92,${FORECAST_BASIS}`,
+    ]);
+  });
+
+  it("keeps earlier readings on automatic cycles clipped at the manual start", () => {
+    const csv = buildCsvExport({
+      appliances: FRIDGE,
+      readings: [
+        NOV_READING,
+        { value: 1150, loggedAt: new Date("2026-12-03T12:00:00.000Z") },
+        { value: 1200, loggedAt: MANUAL_START },
+      ],
+      cycleStartDay: 1,
+      cycleStartDate: MANUAL_START,
+      now: NOW,
+    });
+
+    expect(lines(csv).slice(1)).toEqual([
+      `2026-11-01,2026-11-30,2026-11-15T05:00:00.000Z,1100,1,129.6,${FORECAST_BASIS}`,
+      `2026-12-01,2026-12-04,2026-12-03T12:00:00.000Z,1150,1,17.28,${FORECAST_BASIS}`,
+      `2026-12-05,2027-01-04,2026-12-04T19:00:00.000Z,1200,1,133.92,${FORECAST_BASIS}`,
+    ]);
+  });
+
+  it("keeps the manual window current and includes late readings after its end", () => {
+    const csv = buildCsvExport({
+      appliances: FRIDGE,
+      readings: [
+        { value: 1250, loggedAt: new Date("2027-01-10T12:00:00.000Z") },
+      ],
+      cycleStartDay: 1,
+      cycleStartDate: MANUAL_START,
+      now: new Date("2027-01-12T06:00:00.000Z"),
+    });
+
+    expect(lines(csv).slice(1)).toEqual([
+      `2026-12-05,2027-01-04,2027-01-10T12:00:00.000Z,1250,1,133.92,${FORECAST_BASIS}`,
+    ]);
+  });
+
+  it("adds an empty manual current-cycle row when it has appliances but no readings", () => {
+    const csv = buildCsvExport({
+      appliances: FRIDGE,
+      readings: [],
+      cycleStartDay: 1,
+      cycleStartDate: MANUAL_START,
+      now: NOW,
+    });
+
+    expect(lines(csv).slice(1)).toEqual([
+      `2026-12-05,2027-01-04,,,0,133.92,${FORECAST_BASIS}`,
+    ]);
+  });
+});

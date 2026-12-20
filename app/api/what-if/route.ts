@@ -1,6 +1,7 @@
 import {
   DEFAULT_CYCLE_START_DAY,
-  getBillingCycle,
+  isCycleOverdue,
+  resolveBillingCycle,
 } from "@/app/_lib/cycle";
 import { forecastKwh, roundKwh } from "@/app/_lib/forecast";
 import { findHouseholdForRequest } from "@/app/_lib/household";
@@ -14,8 +15,12 @@ import type { WhatIfBaseline } from "@/app/_lib/what-if";
  */
 export async function GET() {
   const household = await findHouseholdForRequest();
+  const now = new Date();
   const cycleStartDay = household?.cycleStartDay ?? DEFAULT_CYCLE_START_DAY;
-  const cycle = getBillingCycle(new Date(), cycleStartDay);
+  const cycle = resolveBillingCycle(now, {
+    cycleStartDay,
+    cycleStartDate: household?.cycleStartDate ?? null,
+  });
 
   const appliances = household
     ? await prisma.appliance.findMany({
@@ -38,6 +43,7 @@ export async function GET() {
       end: cycle.end.toISOString(),
       days: cycle.days,
       startDay: cycleStartDay,
+      overdue: isCycleOverdue(now, cycle),
     },
     forecastKwh: roundKwh(forecastKwh(appliances, cycle.days), 2),
     appliances,

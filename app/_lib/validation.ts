@@ -1,3 +1,6 @@
+import { parsePktDateInput, pktStartOfDay } from "./cycle";
+import { formatCycleDate } from "./format";
+
 export type Result<T> =
   | { ok: true; value: T }
   | { ok: false; error: string };
@@ -17,6 +20,7 @@ const MAX_WATTAGE = 100_000;
 const MAX_HOURS_PER_DAY = 24;
 const MAX_UNIT_VALUE = 1_000_000;
 const MAX_METER_VALUE = 10_000_000;
+const METER_ID_MAX_LENGTH = 60;
 
 export async function readJsonObject(
   request: Request,
@@ -183,6 +187,88 @@ export function parseMeterReadingCreate(
   }
 
   return ok(reading);
+}
+
+function parseOptionalMeterText(
+  value: unknown,
+  field: string,
+  maxLength: number,
+): Result<string | null> {
+  if (value === undefined || value === null) return ok(null);
+  if (typeof value !== "string") return fail(`${field} must be a string.`);
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return ok(null);
+  if (trimmed.length > maxLength) {
+    return fail(`${field} must be at most ${maxLength} characters.`);
+  }
+  return ok(trimmed);
+}
+
+export type NewCycleInput = {
+  cycleStartDate: Date;
+  cycleStartReading: number;
+  meterId: string | null;
+  meterOwnerName: string | null;
+};
+
+export function parseNewCycle(
+  body: Record<string, unknown>,
+  activeCycle: { start: Date; end: Date },
+  now: Date = new Date(),
+): Result<NewCycleInput> {
+  const rawDate = body.cycleStartDate;
+  if (typeof rawDate !== "string" || rawDate.trim().length === 0) {
+    return fail("Enter a valid cycle start date.");
+  }
+
+  const cycleStartDate = parsePktDateInput(rawDate.trim());
+  if (!cycleStartDate) {
+    return fail("Enter a valid cycle start date.");
+  }
+  if (cycleStartDate.getTime() > pktStartOfDay(now).getTime()) {
+    return fail("Cycle start date cannot be in the future.");
+  }
+  if (
+    cycleStartDate.getTime() >= activeCycle.start.getTime() &&
+    cycleStartDate.getTime() < activeCycle.end.getTime()
+  ) {
+    const lastDay = new Date(activeCycle.end.getTime() - 1);
+    return fail(
+      `Cycle start date cannot fall within the current cycle (${formatCycleDate(activeCycle.start)} — ${formatCycleDate(lastDay)}).`,
+    );
+  }
+
+  const reading = body.cycleStartReading;
+  if (typeof reading !== "number" || !Number.isFinite(reading)) {
+    return fail("Enter a starting meter reading.");
+  }
+  if (reading < 0) {
+    return fail("Starting meter reading must be zero or greater.");
+  }
+  if (reading > MAX_METER_VALUE) {
+    return fail(`Starting meter reading must be at most ${MAX_METER_VALUE}.`);
+  }
+
+  const meterId = parseOptionalMeterText(
+    body.meterId,
+    "Meter ID",
+    METER_ID_MAX_LENGTH,
+  );
+  if (!meterId.ok) return meterId;
+
+  const meterOwnerName = parseOptionalMeterText(
+    body.meterOwnerName,
+    "Meter owner name",
+    NAME_MAX_LENGTH,
+  );
+  if (!meterOwnerName.ok) return meterOwnerName;
+
+  return ok({
+    cycleStartDate,
+    cycleStartReading: reading,
+    meterId: meterId.value,
+    meterOwnerName: meterOwnerName.value,
+  });
 }
 
 export type ThresholdCreate = {

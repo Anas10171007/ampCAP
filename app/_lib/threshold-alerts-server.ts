@@ -1,5 +1,5 @@
 import type { BillingCycle } from "./cycle";
-import { getBillingCycle, getDayOfCycle } from "./cycle";
+import { getDayOfCycle, resolveBillingCycle } from "./cycle";
 import { forecastKwh as calculateForecastKwh, roundKwh } from "./forecast";
 import { ensureFixedThreshold } from "./household";
 import { prisma } from "./prisma";
@@ -28,7 +28,11 @@ export async function notifyEligibleThresholds({
   forecastKwh,
   now = new Date(),
 }: {
-  household: { id: string; cycleStartDay: number };
+  household: {
+    id: string;
+    cycleStartDay: number;
+    cycleStartDate?: Date | null;
+  };
   cycle: BillingCycle;
   forecastKwh: number;
   now?: Date;
@@ -69,11 +73,15 @@ export async function notifyEligibleThresholdsAfterMutation({
   household,
   now = new Date(),
 }: {
-  household: { id: string; cycleStartDay: number };
+  household: {
+    id: string;
+    cycleStartDay: number;
+    cycleStartDate?: Date | null;
+  };
   now?: Date;
 }): Promise<string[]> {
   try {
-    const cycle = getBillingCycle(now, household.cycleStartDay);
+    const cycle = resolveBillingCycle(now, household);
     const appliances = await prisma.appliance.findMany({
       where: { householdId: household.id },
       select: { wattage: true, hoursPerDay: true },

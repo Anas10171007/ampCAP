@@ -255,6 +255,12 @@ export function DashboardScreen() {
               <p className="mt-1 font-body text-[11px] uppercase tracking-[0.14em] text-amp-white">
                 {data ? formatCycleRange(data.cycle) : "—"}
               </p>
+              <Link
+                className={`${secondaryButton} mt-1.5`}
+                href="/new-cycle"
+              >
+                New cycle
+              </Link>
             </div>
           </div>
         </div>
@@ -274,6 +280,20 @@ export function DashboardScreen() {
             >
               Dismiss
             </button>
+          </div>
+        ) : null}
+
+        {data?.cycle.overdue ? (
+          <div
+            role="status"
+            className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-amp-current bg-amp-panel px-4 py-3"
+          >
+            <p className="font-body text-xs text-amp-white">
+              Your billing cycle may have ended — start a new one.
+            </p>
+            <Link className={secondaryButton} href="/new-cycle">
+              New cycle
+            </Link>
           </div>
         ) : null}
 

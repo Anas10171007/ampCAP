@@ -1,5 +1,5 @@
 import { confidenceLevel } from "@/app/_lib/confidence";
-import { getBillingCycle } from "@/app/_lib/cycle";
+import { isCycleOverdue, resolveBillingCycle } from "@/app/_lib/cycle";
 import {
   forecastKwh,
   roundKwh,
@@ -17,7 +17,7 @@ export async function GET() {
   const household = await getHouseholdForRequest();
   const now = new Date();
   await ensureFixedThreshold(household.id);
-  const cycle = getBillingCycle(now, household.cycleStartDay);
+  const cycle = resolveBillingCycle(now, household);
 
   const [appliances, meterReadings, thresholds, readingCount] =
     await Promise.all([
@@ -61,6 +61,7 @@ export async function GET() {
       end: cycle.end.toISOString(),
       days: cycle.days,
       startDay: household.cycleStartDay,
+      overdue: isCycleOverdue(now, cycle),
     },
     forecastKwh: forecast,
     confidence: confidenceLevel(readingCount),

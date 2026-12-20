@@ -1,4 +1,10 @@
-import { getBillingCycle, PKT_OFFSET_MS, type BillingCycle } from "./cycle";
+import {
+  DAY_MS,
+  getBillingCycle,
+  getManualBillingCycle,
+  PKT_OFFSET_MS,
+  type BillingCycle,
+} from "./cycle";
 import { forecastKwh, roundKwh } from "./forecast";
 
 export type CsvAppliance = {
@@ -40,21 +46,51 @@ export function escapeCsvCell(value: string | number): string {
   return text;
 }
 
+/**
+ * Readings at or after a manual cycle start belong to that fixed window.
+ * Earlier readings keep the automatic calendar grouping, clipped at the manual
+ * start so the historical row does not overlap the manual cycle.
+ */
+function cycleForReading(
+  loggedAt: Date,
+  cycleStartDay: number,
+  manualCycle: BillingCycle | null,
+): BillingCycle {
+  if (!manualCycle) return getBillingCycle(loggedAt, cycleStartDay);
+  if (loggedAt.getTime() >= manualCycle.start.getTime()) return manualCycle;
+
+  const automatic = getBillingCycle(loggedAt, cycleStartDay);
+  if (automatic.end.getTime() <= manualCycle.start.getTime()) {
+    return automatic;
+  }
+
+  const end = manualCycle.start;
+  const days = Math.round(
+    (end.getTime() - automatic.start.getTime()) / DAY_MS,
+  );
+  return { start: automatic.start, end, days };
+}
+
 export function buildCsvExport({
   appliances,
   readings,
   cycleStartDay,
+  cycleStartDate = null,
   now = new Date(),
 }: {
   appliances: readonly CsvAppliance[];
   readings: readonly CsvMeterReading[];
   cycleStartDay: number;
+  cycleStartDate?: Date | null;
   now?: Date;
 }): string {
+  const manualCycle = cycleStartDate
+    ? getManualBillingCycle(cycleStartDate)
+    : null;
   const cycles = new Map<number, { cycle: BillingCycle; readings: CsvMeterReading[] }>();
 
   for (const reading of readings) {
-    const cycle = getBillingCycle(reading.loggedAt, cycleStartDay);
+    const cycle = cycleForReading(reading.loggedAt, cycleStartDay, manualCycle);
     const key = cycle.start.getTime();
     const group = cycles.get(key);
     if (group) {
@@ -64,7 +100,7 @@ export function buildCsvExport({
     }
   }
 
-  const currentCycle = getBillingCycle(now, cycleStartDay);
+  const currentCycle = manualCycle ?? getBillingCycle(now, cycleStartDay);
   if (!cycles.has(currentCycle.start.getTime()) && appliances.length > 0) {
     cycles.set(currentCycle.start.getTime(), {
       cycle: currentCycle,

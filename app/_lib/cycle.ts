@@ -43,10 +43,58 @@ function pktCalendarDate(instant: Date): {
   };
 }
 
+/** Number of calendar days in the given PKT month. */
+function daysInMonth(year: number, monthIndex: number): number {
+  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+}
+
+/** 00:00 PKT on the PKT calendar day that contains `instant`. */
+export function pktStartOfDay(instant: Date): Date {
+  if (Number.isNaN(instant.getTime())) {
+    throw new RangeError("instant must be a valid Date");
+  }
+  const { year, monthIndex, day } = pktCalendarDate(instant);
+  return pktMidnight(year, monthIndex, day);
+}
+
+/**
+ * Parses a `YYYY-MM-DD` date input as 00:00 PKT on that day. Returns null for
+ * malformed or non-existent dates (for example 2026-02-31).
+ */
+export function parsePktDateInput(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const instant = pktMidnight(year, monthIndex, day);
+  const parts = pktCalendarDate(instant);
+
+  if (
+    parts.year !== year ||
+    parts.monthIndex !== monthIndex ||
+    parts.day !== day
+  ) {
+    return null;
+  }
+  return instant;
+}
+
+/** Formats an instant as its PKT calendar date (`YYYY-MM-DD`). */
+export function formatPktDateInput(instant: Date): string {
+  if (Number.isNaN(instant.getTime())) {
+    throw new RangeError("instant must be a valid Date");
+  }
+  const { year, monthIndex, day } = pktCalendarDate(instant);
+  return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 export function getBillingCycle(
   now: Date,
   cycleStartDay: number = DEFAULT_CYCLE_START_DAY,
-): BillingCycle {  if (Number.isNaN(now.getTime())) {
+): BillingCycle {
+  if (Number.isNaN(now.getTime())) {
     throw new RangeError("now must be a valid Date");
   }
   if (!Number.isFinite(cycleStartDay)) {
@@ -71,6 +119,54 @@ export function getBillingCycle(
   const days = Math.round((end.getTime() - start.getTime()) / DAY_MS);
 
   return { start, end, days };
+}
+
+/** Household cycle settings used by the shared resolver. */
+export type CycleSettings = {
+  cycleStartDay: number;
+  cycleStartDate?: Date | null;
+};
+
+/**
+ * Fixed manual cycle: starts at 00:00 PKT on `cycleStartDate` and ends at
+ * 00:00 PKT on the same day of the following month, clamped to that month's
+ * length. It never advances on its own; only another manual start replaces it.
+ */
+export function getManualBillingCycle(cycleStartDate: Date): BillingCycle {
+  if (Number.isNaN(cycleStartDate.getTime())) {
+    throw new RangeError("cycleStartDate must be a valid Date");
+  }
+
+  const { year, monthIndex, day } = pktCalendarDate(cycleStartDate);
+  const start = pktMidnight(year, monthIndex, day);
+
+  const nextMonthIndex = monthIndex + 1;
+  const endMonth = ((nextMonthIndex % 12) + 12) % 12;
+  const endYear = year + Math.floor(nextMonthIndex / 12);
+  const endDay = Math.min(day, daysInMonth(endYear, endMonth));
+  const end = pktMidnight(endYear, endMonth, endDay);
+
+  const days = Math.round((end.getTime() - start.getTime()) / DAY_MS);
+  return { start, end, days };
+}
+
+/**
+ * Resolves the active cycle from household settings. A manual start always
+ * wins and stays fixed; otherwise the existing calendar rollover applies.
+ */
+export function resolveBillingCycle(
+  now: Date,
+  settings: CycleSettings,
+): BillingCycle {
+  if (settings.cycleStartDate) {
+    return getManualBillingCycle(settings.cycleStartDate);
+  }
+  return getBillingCycle(now, settings.cycleStartDay);
+}
+
+/** True once the active cycle's exclusive end has been reached. */
+export function isCycleOverdue(now: Date, cycle: BillingCycle): boolean {
+  return now.getTime() >= cycle.end.getTime();
 }
 
 /**
