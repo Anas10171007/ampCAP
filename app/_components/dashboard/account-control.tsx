@@ -3,11 +3,45 @@
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { useState } from "react";
+import { apiRequest } from "@/app/_lib/api-client";
 import type { Account } from "@/app/_lib/dashboard-types";
 import { secondaryButton, textButton } from "./controls";
 
 const eyebrowClass =
   "font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey";
+
+/**
+ * Best-effort removal of this browser's push subscription before signing out,
+ * so alerts owned by the signed-out household are not delivered to a browser
+ * someone else may use next. Failures never block sign-out.
+ */
+async function releaseBrowserPushSubscription() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration) return;
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) return;
+
+    try {
+      await apiRequest<{ ok: true }>("/api/push/subscribe", {
+        method: "DELETE",
+        body: JSON.stringify({ endpoint: subscription.endpoint }),
+      });
+    } catch {
+      // The browser unsubscribe below still releases this device's endpoint.
+    }
+
+    try {
+      await subscription.unsubscribe();
+    } catch {
+      // Sign-out must continue even if the browser refuses to unsubscribe.
+    }
+  } catch {
+    // Sign-out must continue when service worker state is unavailable.
+  }
+}
 
 export function AccountControl({
   account,
@@ -24,6 +58,7 @@ export function AccountControl({
     setError(null);
 
     try {
+      await releaseBrowserPushSubscription();
       await signOut({ redirectTo: "/" });
     } catch {
       setError("Could not sign out.");

@@ -154,7 +154,7 @@ describe("buildCsvExport — manual cycle", () => {
     ]);
   });
 
-  it("keeps the manual window current and includes late readings after its end", () => {
+  it("keeps late readings out of an overdue manual window and clips the next automatic cycle", () => {
     const csv = buildCsvExport({
       appliances: FRIDGE,
       readings: [
@@ -166,7 +166,24 @@ describe("buildCsvExport — manual cycle", () => {
     });
 
     expect(lines(csv).slice(1)).toEqual([
-      `2026-12-05,2027-01-04,2027-01-10T12:00:00.000Z,1250,1,133.92,${FORECAST_BASIS}`,
+      `2026-12-05,2027-01-04,,,0,133.92,${FORECAST_BASIS}`,
+      `2027-01-05,2027-01-31,2027-01-10T12:00:00.000Z,1250,1,116.64,${FORECAST_BASIS}`,
+    ]);
+  });
+
+  it("keeps readings at the manual end out of the manual window", () => {
+    const manualEnd = new Date("2027-01-04T19:00:00.000Z");
+    const csv = buildCsvExport({
+      appliances: FRIDGE,
+      readings: [{ value: 1250, loggedAt: manualEnd }],
+      cycleStartDay: 1,
+      cycleStartDate: MANUAL_START,
+      now: new Date("2027-01-12T06:00:00.000Z"),
+    });
+
+    expect(lines(csv).slice(1)).toEqual([
+      `2026-12-05,2027-01-04,,,0,133.92,${FORECAST_BASIS}`,
+      `2027-01-05,2027-01-31,2027-01-04T19:00:00.000Z,1250,1,116.64,${FORECAST_BASIS}`,
     ]);
   });
 

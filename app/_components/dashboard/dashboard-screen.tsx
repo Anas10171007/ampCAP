@@ -284,7 +284,10 @@ export function DashboardScreen() {
             <AccountControl
               account={data ? data.account : undefined}
             />
-            <PushAlerts />
+            <PushAlerts
+              key={data?.householdId ?? "pending"}
+              householdId={data?.householdId}
+            />
 
             <div className="lg:text-right">
               <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">

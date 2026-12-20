@@ -53,6 +53,9 @@ describeWithDatabase("account household isolation", () => {
   let createHouseholdUser: typeof import("./household-store").createHouseholdUser;
   let dashboardGET: typeof import("../api/dashboard/route").GET;
   let csvGET: typeof import("../api/export/csv/route").GET;
+  let pushPOST: typeof import("../api/push/subscribe/route").POST;
+  let pushDELETE: typeof import("../api/push/subscribe/route").DELETE;
+  let cyclePOST: typeof import("../api/cycle/route").POST;
   let householdCookieName: string;
 
   const accountA = {
@@ -104,12 +107,16 @@ describeWithDatabase("account household isolation", () => {
       householdCookie,
       dashboardRoute,
       csvRoute,
+      pushRoute,
+      cycleRoute,
     ] = await Promise.all([
       import("./prisma"),
       import("./household-store"),
       import("./household-cookie"),
       import("../api/dashboard/route"),
       import("../api/export/csv/route"),
+      import("../api/push/subscribe/route"),
+      import("../api/cycle/route"),
     ]);
 
     prisma = prismaModule.prisma;
@@ -118,6 +125,9 @@ describeWithDatabase("account household isolation", () => {
     createHouseholdUser = householdStore.createHouseholdUser;
     dashboardGET = dashboardRoute.GET;
     csvGET = csvRoute.GET;
+    pushPOST = pushRoute.POST;
+    pushDELETE = pushRoute.DELETE;
+    cyclePOST = cycleRoute.POST;
     householdCookieName = householdCookie.HOUSEHOLD_COOKIE;
 
     const householdA = await createHouseholdWithFixedThreshold();
@@ -398,5 +408,174 @@ describeWithDatabase("account household isolation", () => {
     expect(requestState.setCalls).toHaveLength(1);
     expect(requestState.setCalls[0].name).toBe(householdCookieName);
     expect(requestState.setCalls[0].value).toBe(blockedDashboard.householdId);
+  });
+
+  it("re-binds a browser push subscription to the resolved household", async () => {
+    const endpoint = `https://push.example.test/${suffix}`;
+    const pushBody = JSON.stringify({
+      endpoint,
+      keys: { p256dh: "browser-p256dh-key", auth: "browser-auth-key" },
+    });
+    const pushRequest = (method: "POST" | "DELETE") =>
+      new Request("http://localhost:3000/api/push/subscribe", {
+        method,
+        headers: { "content-type": "application/json" },
+        body: pushBody,
+      });
+
+    setRequest({ sessionToken: accountA.sessionToken });
+    expect((await pushPOST(pushRequest("POST"))).status).toBe(201);
+    let stored = await prisma.pushSubscription.findUnique({
+      where: { endpoint },
+      select: { householdId: true },
+    });
+    expect(stored?.householdId).toBe(householdAId);
+
+    // Signing into another account on the same browser moves the endpoint
+    // instead of leaving it attached to the previous household.
+    setRequest({ sessionToken: accountB.sessionToken });
+    expect((await pushPOST(pushRequest("POST"))).status).toBe(201);
+    expect(await prisma.pushSubscription.count({ where: { endpoint } })).toBe(1);
+    stored = await prisma.pushSubscription.findUnique({
+      where: { endpoint },
+      select: { householdId: true },
+    });
+    expect(stored?.householdId).toBe(householdBId);
+
+    // A delete from a different household must not remove B's subscription.
+    setRequest({ sessionToken: accountA.sessionToken });
+    expect((await pushDELETE(pushRequest("DELETE"))).status).toBe(200);
+    expect(
+      await prisma.pushSubscription.findUnique({ where: { endpoint } }),
+    ).not.toBeNull();
+
+    // An anonymous request with a stale account-owned cookie gets a fresh
+    // household and re-binds the browser endpoint to it.
+    setRequest({ householdCookie: householdAId });
+    expect((await pushPOST(pushRequest("POST"))).status).toBe(201);
+    stored = await prisma.pushSubscription.findUnique({
+      where: { endpoint },
+      select: { householdId: true },
+    });
+    expect(stored?.householdId).not.toBe(householdAId);
+    expect(stored?.householdId).not.toBe(householdBId);
+    if (!stored) throw new Error("Push subscription was not created.");
+    const reboundHouseholdId = stored.householdId;
+    trackedHouseholdIds.push(reboundHouseholdId);
+
+    setRequest({ householdCookie: reboundHouseholdId });
+    expect((await pushDELETE(pushRequest("DELETE"))).status).toBe(200);
+    expect(
+      await prisma.pushSubscription.findUnique({ where: { endpoint } }),
+    ).toBeNull();
+  }, 120_000);
+
+  it("keeps late readings out of both the dashboard count and the manual CSV row", async () => {
+    const household = await createHouseholdWithFixedThreshold();
+    trackedHouseholdIds.push(household.id);
+    const user = await createHouseholdUser({
+      user: {
+        name: "Late Reading",
+        email: `late-reading-${suffix}@example.com`,
+      },
+      householdCookie: household.id,
+    });
+    const sessionToken = randomUUID();
+    await Promise.all([
+      prisma.household.update({
+        where: { id: household.id },
+        // 1 Jan 2020 00:00 PKT manual cycle, ending 1 Feb 2020 00:00 PKT.
+        data: { cycleStartDate: new Date("2019-12-31T19:00:00.000Z") },
+      }),
+      prisma.appliance.create({
+        data: {
+          householdId: household.id,
+          name: "Late reading fridge",
+          wattage: 180,
+          hoursPerDay: 24,
+        },
+      }),
+      prisma.session.create({
+        data: {
+          sessionToken,
+          userId: user.id,
+          expires: new Date(Date.now() + 60 * 60 * 1000),
+        },
+      }),
+    ]);
+    await prisma.meterReading.create({
+      data: {
+        householdId: household.id,
+        value: 1250,
+        // 10 Feb 2020 PKT, after the overdue manual cycle ended.
+        loggedAt: new Date("2020-02-10T12:00:00.000Z"),
+      },
+    });
+
+    setRequest({ sessionToken });
+    const dashboardResponse = await dashboardGET();
+    expect(dashboardResponse.status).toBe(200);
+    const dashboard = await dashboardResponse.json();
+    expect(dashboard.readingCount).toBe(0);
+    expect(dashboard.confidence).toBe("poor");
+    expect(dashboard.cycle.overdue).toBe(true);
+
+    const csvResponse = await csvGET();
+    expect(csvResponse.status).toBe(200);
+    const rows = (await csvResponse.text()).split("\r\n").filter(Boolean);
+    const manualRow = rows.find((row) =>
+      row.startsWith("2020-01-01,2020-01-31,"),
+    );
+    expect(manualRow?.split(",")[4]).toBe(String(dashboard.readingCount));
+    const lateRow = rows.find((row) =>
+      row.includes("2020-02-10T12:00:00.000Z"),
+    );
+    expect(lateRow?.startsWith("2020-02-01,2020-02-29,")).toBe(true);
+    expect(lateRow?.split(",")[4]).toBe("1");
+  }, 120_000);
+
+  it("lets a new manual cycle re-alert when its start reuses a historical cycle anchor", async () => {
+    const household = await createHouseholdWithFixedThreshold();
+    trackedHouseholdIds.push(household.id);
+    await prisma.appliance.create({
+      data: {
+        householdId: household.id,
+        name: "High use heater",
+        wattage: 2000,
+        hoursPerDay: 24,
+      },
+    });
+
+    const cycleStart = new Date("2019-12-31T19:00:00.000Z");
+    const thresholdId = `fixed-${household.id}`;
+    const oldClaim = await prisma.thresholdNotification.create({
+      data: {
+        thresholdId,
+        cycleStart,
+        notifiedAt: new Date("2020-02-01T00:00:00.000Z"),
+      },
+    });
+
+    setRequest({ householdCookie: household.id });
+    const response = await cyclePOST(
+      new Request("http://localhost:3000/api/cycle", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          cycleStartDate: "2020-01-01",
+          cycleStartReading: 100,
+        }),
+      }),
+    );
+    expect(response.status).toBe(201);
+
+    const refreshedClaim = await prisma.thresholdNotification.findUnique({
+      where: {
+        thresholdId_cycleStart: { thresholdId, cycleStart },
+      },
+      select: { id: true },
+    });
+    expect(refreshedClaim).not.toBeNull();
+    expect(refreshedClaim?.id).not.toBe(oldClaim.id);
   });
 });

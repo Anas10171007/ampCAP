@@ -22,12 +22,15 @@ function urlBase64ToUint8Array(value: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-export function PushAlerts() {
+export function PushAlerts({ householdId }: { householdId?: string }) {
   const [state, setState] = useState<AlertState>("checking");
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    // Wait until the dashboard has resolved the request's household so a
+    // sync cannot race household creation and bind to a stale household.
+    if (!householdId) return;
     let active = true;
 
     async function checkExisting() {
@@ -45,11 +48,34 @@ export function PushAlerts() {
         const existing = await registration.pushManager.getSubscription();
         if (!active) return;
         if (existing) {
-          setState("enabled");
+          const json = existing.toJSON();
+          if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+            throw new Error("Browser returned an incomplete push subscription.");
+          }
+          // Re-bind the browser's subscription to the household resolved for
+          // this session/cookie so sign-in, sign-out, and account switches
+          // cannot leave alerts attached to a previous household.
+          await apiRequest<{ subscription: { id: string } }>(
+            "/api/push/subscribe",
+            {
+              method: "POST",
+              body: JSON.stringify({
+                endpoint: json.endpoint,
+                keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+              }),
+            },
+          );
+          if (active) setState("enabled");
           return;
         }
-      } catch {
-        if (active) setState("idle");
+      } catch (syncError) {
+        if (!active) return;
+        setState("idle");
+        setMessage(
+          syncError instanceof Error
+            ? syncError.message
+            : "Could not check push alerts.",
+        );
         return;
       }
 
@@ -65,7 +91,7 @@ export function PushAlerts() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [householdId]);
 
   async function enableAlerts() {
     if (

@@ -47,9 +47,10 @@ export function escapeCsvCell(value: string | number): string {
 }
 
 /**
- * Readings at or after a manual cycle start belong to that fixed window.
- * Earlier readings keep the automatic calendar grouping, clipped at the manual
- * start so the historical row does not overlap the manual cycle.
+ * The active manual window owns readings in [start, end). Earlier readings keep
+ * the automatic calendar grouping, clipped at the manual start, and readings
+ * after the manual end use the next automatic window clipped at the manual end
+ * so no row claims a timestamp outside its printed cycle range.
  */
 function cycleForReading(
   loggedAt: Date,
@@ -57,18 +58,36 @@ function cycleForReading(
   manualCycle: BillingCycle | null,
 ): BillingCycle {
   if (!manualCycle) return getBillingCycle(loggedAt, cycleStartDay);
-  if (loggedAt.getTime() >= manualCycle.start.getTime()) return manualCycle;
+
+  const loggedAtMs = loggedAt.getTime();
+  if (
+    loggedAtMs >= manualCycle.start.getTime() &&
+    loggedAtMs < manualCycle.end.getTime()
+  ) {
+    return manualCycle;
+  }
 
   const automatic = getBillingCycle(loggedAt, cycleStartDay);
-  if (automatic.end.getTime() <= manualCycle.start.getTime()) {
+
+  if (loggedAtMs < manualCycle.start.getTime()) {
+    if (automatic.end.getTime() <= manualCycle.start.getTime()) {
+      return automatic;
+    }
+
+    const end = manualCycle.start;
+    const days = Math.round(
+      (end.getTime() - automatic.start.getTime()) / DAY_MS,
+    );
+    return { start: automatic.start, end, days };
+  }
+
+  if (automatic.start.getTime() >= manualCycle.end.getTime()) {
     return automatic;
   }
 
-  const end = manualCycle.start;
-  const days = Math.round(
-    (end.getTime() - automatic.start.getTime()) / DAY_MS,
-  );
-  return { start: automatic.start, end, days };
+  const start = manualCycle.end;
+  const days = Math.round((automatic.end.getTime() - start.getTime()) / DAY_MS);
+  return { start, end: automatic.end, days };
 }
 
 export function buildCsvExport({

@@ -64,6 +64,15 @@ export async function POST(request: Request) {
       where: { id: household.id },
       data: { cycleStartDate, meterId, meterOwnerName },
     });
+    // A backdated manual cycle can share its start instant with an older
+    // automatic cycle that already fired alerts. Clear those stale claims so
+    // the new cycle gets its own once-per-cycle notification chance.
+    await tx.thresholdNotification.deleteMany({
+      where: {
+        cycleStart: cycleStartDate,
+        threshold: { householdId: household.id },
+      },
+    });
     return { reading, household: updatedHousehold };
   });
 
