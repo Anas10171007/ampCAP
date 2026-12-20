@@ -390,7 +390,7 @@ describe("thresholdAlertPayload", () => {
     );
     expect(payload.title).not.toContain("!");
     expect(payload.body).not.toContain("!");
-    expect(payload.url).toBe("/");
+    expect(payload.url).toBe("/dashboard");
   });
 
   it("mentions the custom threshold's own limit", () => {

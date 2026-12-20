@@ -160,7 +160,7 @@ export function WhatIfScreen() {
                 {baseline ? formatCycleRange(baseline.cycle) : "—"}
               </p>
             </div>
-            <Link href="/" className={secondaryButton}>
+            <Link href="/dashboard" className={secondaryButton}>
               Back to dashboard
             </Link>
           </div>

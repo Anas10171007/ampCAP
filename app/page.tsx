@@ -1,5 +1,5 @@
-import { DashboardScreen } from "./_components/dashboard/dashboard-screen";
+import { LandingGate } from "./_components/landing/landing-gate";
 
 export default function Home() {
-  return <DashboardScreen />;
+  return <LandingGate />;
 }

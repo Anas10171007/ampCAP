@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "ampCAP",
     short_name: "ampCAP",
     description: "Forecast household electricity use in kWh.",
-    start_url: "/",
+    start_url: "/dashboard",
     scope: "/",
     display: "standalone",
     background_color: PALETTE_BLACK,

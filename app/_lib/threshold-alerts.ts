@@ -83,7 +83,7 @@ export function thresholdAlertPayload(
     title: `Forecast above ${threshold.label}`,
     body: `Projected use this cycle is ${formatKwh(forecastKwh)} kWh, above the ${threshold.unitValue} kWh limit.`,
     tag: `ampcap-threshold-${threshold.id}-${cycleStart.getTime()}`,
-    url: "/",
+    url: "/dashboard",
   };
 }
 

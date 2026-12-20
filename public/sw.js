@@ -23,7 +23,7 @@ self.addEventListener("push", (event) => {
     title: "ampCAP",
     body: "Projected use crossed a threshold this cycle.",
     tag: "ampcap-threshold",
-    url: "/",
+    url: "/dashboard",
   };
 
   if (event.data) {
@@ -56,7 +56,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  const target = new URL(event.notification.data?.url || "/dashboard", self.location.origin).href;
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {

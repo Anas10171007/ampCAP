@@ -112,7 +112,7 @@ export function NewCycleScreen() {
           meterOwnerName,
         }),
       });
-      router.push("/");
+      router.push("/dashboard");
       router.refresh();
     } catch (submitError) {
       setFormError(
@@ -147,7 +147,7 @@ export function NewCycleScreen() {
                 {prefill ? formatCycleRange(prefill.cycle) : "—"}
               </p>
             </div>
-            <Link href="/" className={secondaryButton}>
+            <Link href="/dashboard" className={secondaryButton}>
               Back to dashboard
             </Link>
           </div>
@@ -245,7 +245,7 @@ export function NewCycleScreen() {
             ) : null}
 
             <div className="flex flex-wrap items-center justify-end gap-3 border-t border-amp-line pt-4">
-              <Link href="/" className={secondaryButton}>
+              <Link href="/dashboard" className={secondaryButton}>
                 Cancel
               </Link>
               <button type="submit" className={primaryButton} disabled={saving}>
@@ -289,7 +289,7 @@ function ErrorPanel({ message }: { message: string }) {
         >
           Reload page
         </button>
-        <Link href="/" className={secondaryButton}>
+        <Link href="/dashboard" className={secondaryButton}>
           Back to dashboard
         </Link>
       </div>
