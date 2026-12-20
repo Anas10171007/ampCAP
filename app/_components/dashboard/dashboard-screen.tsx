@@ -17,6 +17,10 @@ import { formatCycleRange } from "@/app/_lib/format";
 import { ApplianceDialog } from "./appliance-dialog";
 import { AppliancesPanel } from "./appliances-panel";
 import { ForecastHero } from "./forecast-hero";
+import {
+  HouseholdDataPanel,
+  OnboardingPanel,
+} from "./household-data";
 import { MeterReadingDialog } from "./meter-reading-dialog";
 import { MeterReadingsPanel } from "./meter-readings-panel";
 import { PeakHoursNote } from "./peak-hours-note";
@@ -74,6 +78,7 @@ export function DashboardScreen() {
   const [thresholdForm, setThresholdForm] =
     useState<ThresholdFormState | null>(null);
   const [meterDialogOpen, setMeterDialogOpen] = useState(false);
+  const [householdDataBusy, setHouseholdDataBusy] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -210,6 +215,57 @@ export function DashboardScreen() {
     }
   }
 
+  async function loadSampleData() {
+    setHouseholdDataBusy(true);
+    setError(null);
+    try {
+      await apiRequest<{ ok: true }>("/api/household-data", {
+        method: "POST",
+      });
+      await reload();
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Could not load sample data.",
+      );
+    } finally {
+      setHouseholdDataBusy(false);
+    }
+  }
+
+  async function startFresh() {
+    if (
+      !window.confirm(
+        "Clear all appliances and meter readings from this household?",
+      )
+    ) {
+      return;
+    }
+
+    setHouseholdDataBusy(true);
+    setError(null);
+    try {
+      await apiRequest<{ ok: true }>("/api/household-data", {
+        method: "DELETE",
+      });
+      await reload();
+    } catch (clearError) {
+      setError(
+        clearError instanceof Error
+          ? clearError.message
+          : "Could not clear household data.",
+      );
+    } finally {
+      setHouseholdDataBusy(false);
+    }
+  }
+
+  const isEmpty =
+    data !== null &&
+    data.appliances.length === 0 &&
+    data.meterReadings.length === 0;
+
   return (
     <div className="relative z-10 min-h-full">
       <header className="border-b border-amp-line bg-amp-black">
@@ -303,6 +359,16 @@ export function DashboardScreen() {
           <ErrorPanel message={error} onRetry={reload} />
         ) : data ? (
           <div className="space-y-4">
+            {isEmpty ? (
+              <OnboardingPanel
+                busy={householdDataBusy}
+                onLoadSample={() => void loadSampleData()}
+                onAddAppliance={() =>
+                  setApplianceForm({ mode: "create", initial: null })
+                }
+              />
+            ) : null}
+
             <ForecastHero data={data} circuitLive={circuitLive} />
 
             <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
@@ -334,6 +400,13 @@ export function DashboardScreen() {
               }
               onDelete={deleteAppliance}
             />
+
+            {!isEmpty ? (
+              <HouseholdDataPanel
+                busy={householdDataBusy}
+                onStartFresh={() => void startFresh()}
+              />
+            ) : null}
           </div>
         ) : null}
       </main>
