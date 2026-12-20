@@ -8,10 +8,6 @@ import {
 } from "./household-cookie";
 import { prisma } from "./prisma";
 
-export {
-  HOUSEHOLD_COOKIE,
-  householdCookieOptions,
-} from "./household-cookie";
 export { ensureFixedThreshold } from "./household-store";
 
 const householdSelect = {

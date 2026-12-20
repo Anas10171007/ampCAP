@@ -6,10 +6,6 @@ const KWH_FORMATTER = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-const INTEGER_FORMATTER = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 0,
-});
-
 const CYCLE_DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "short",
@@ -28,10 +24,6 @@ const READING_DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
 
 export function formatKwh(value: number): string {
   return KWH_FORMATTER.format(value);
-}
-
-export function formatInteger(value: number): string {
-  return INTEGER_FORMATTER.format(value);
 }
 
 export function formatSignedKwh(value: number): string {
