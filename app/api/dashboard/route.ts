@@ -7,14 +7,14 @@ import {
 } from "@/app/_lib/forecast";
 import {
   ensureFixedThreshold,
-  getHouseholdForRequest,
+  getHouseholdContextForRequest,
 } from "@/app/_lib/household";
 import { prisma } from "@/app/_lib/prisma";
 import { predictedCrossingDay } from "@/app/_lib/threshold-alerts";
 import { notifyEligibleThresholds } from "@/app/_lib/threshold-alerts-server";
 
 export async function GET() {
-  const household = await getHouseholdForRequest();
+  const { household, account } = await getHouseholdContextForRequest();
   const now = new Date();
   await ensureFixedThreshold(household.id);
   const cycle = resolveBillingCycle(now, household);
@@ -56,6 +56,7 @@ export async function GET() {
 
   return Response.json({
     householdId: household.id,
+    account,
     cycle: {
       start: cycle.start.toISOString(),
       end: cycle.end.toISOString(),

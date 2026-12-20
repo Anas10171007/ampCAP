@@ -40,8 +40,14 @@ export type Threshold = {
   predictedCrossingDay: number | null;
 };
 
+export type Account = {
+  name: string | null;
+  email: string;
+};
+
 export type DashboardData = {
   householdId: string;
+  account: Account | null;
   cycle: DashboardCycle;
   forecastKwh: number;
   confidence: "poor" | "good";
