@@ -4,13 +4,13 @@ import { signIn } from "next-auth/react";
 import { useState } from "react";
 
 const buttonClass =
-  "inline-flex w-full items-center justify-center gap-3 border border-amp-line bg-white px-4 py-3 font-body text-sm font-semibold text-amp-black transition-colors hover:border-amp-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amp-white disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex w-full items-center justify-center gap-3 border border-amp-line bg-amp-white px-4 py-3 font-body text-sm font-semibold text-amp-black transition-colors hover:border-amp-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amp-white disabled:cursor-not-allowed disabled:opacity-40";
 
 function GoogleMark() {
   return (
     <span
       aria-hidden="true"
-      className="flex h-5 w-5 shrink-0 items-center justify-center bg-white"
+      className="flex h-5 w-5 shrink-0 items-center justify-center bg-amp-white"
     >
       <svg viewBox="0 0 18 18" className="h-[18px] w-[18px]">
         <path

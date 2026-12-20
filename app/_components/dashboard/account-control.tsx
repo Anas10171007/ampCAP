@@ -33,7 +33,7 @@ export function AccountControl({
 
   if (account === undefined) {
     return (
-      <div className="min-w-0 sm:text-right">
+      <div className="min-w-0 lg:text-right">
         <p className={eyebrowClass}>Account</p>
         <p className="mt-1.5 font-body text-[10px] uppercase tracking-[0.14em] text-amp-grey">
           —
@@ -44,7 +44,7 @@ export function AccountControl({
 
   if (account === null) {
     return (
-      <div className="min-w-0 sm:text-right">
+      <div className="min-w-0 lg:text-right">
         <p className={eyebrowClass}>Account</p>
         <Link href="/login" className={`${secondaryButton} mt-1.5`}>
           Continue with Google
@@ -57,7 +57,7 @@ export function AccountControl({
   const showEmail = displayName !== account.email;
 
   return (
-    <div className="min-w-0 sm:text-right">
+    <div className="min-w-0 lg:text-right">
       <p className={eyebrowClass}>Account</p>
       <p
         className="mt-1.5 max-w-[14rem] truncate font-body text-[10px] uppercase tracking-[0.14em] text-amp-white"

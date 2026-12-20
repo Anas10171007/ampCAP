@@ -280,13 +280,13 @@ export function DashboardScreen() {
             </h1>
           </div>
 
-          <div className="grid w-full grid-cols-2 items-end gap-x-4 gap-y-4 sm:flex sm:w-auto sm:items-end sm:justify-end sm:gap-6">
+          <div className="grid w-full grid-cols-2 items-start gap-x-4 gap-y-4 lg:flex lg:w-auto lg:items-end lg:justify-end lg:gap-6">
             <AccountControl
               account={data ? data.account : undefined}
             />
             <PushAlerts />
 
-            <div className="col-span-2 justify-self-end">
+            <div className="lg:text-right">
               <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
                 Scenario
               </p>
@@ -295,7 +295,7 @@ export function DashboardScreen() {
               </Link>
             </div>
 
-            <div>
+            <div className="lg:text-right">
               <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
                 Report
               </p>
@@ -308,7 +308,7 @@ export function DashboardScreen() {
               </a>
             </div>
 
-            <div className="justify-self-end text-right">
+            <div className="col-span-2 lg:col-span-1 lg:text-right">
               <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
                 Cycle
               </p>

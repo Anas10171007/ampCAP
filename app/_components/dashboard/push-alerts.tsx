@@ -177,7 +177,7 @@ export function PushAlerts() {
 
   if (state === "checking") {
     return (
-      <div className="sm:text-right">
+      <div className="lg:text-right">
         <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
           Alerts
         </p>
@@ -192,7 +192,7 @@ export function PushAlerts() {
   const isBusy = pendingAction !== null;
 
   return (
-    <div className="sm:text-right">
+    <div className="lg:text-right">
       <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
         Alerts
       </p>

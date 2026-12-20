@@ -152,7 +152,7 @@ export function WhatIfScreen() {
           </div>
 
           <div className="flex flex-wrap items-end justify-between gap-4 sm:justify-end sm:gap-6">
-            <div className="text-right">
+            <div className="sm:text-right">
               <p className="font-body text-[9px] font-semibold uppercase tracking-[0.24em] text-amp-grey">
                 Cycle
               </p>
